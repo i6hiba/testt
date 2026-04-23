@@ -1,0 +1,32 @@
+{
+    "profiles_by_signature": {
+        "a493e8d78ba58b1ef058efca803d292140f53bcf7f9ac8682984f4505dabaad6": {
+            "user_id": "usr_ee82cabb63a1df7bf110",
+            "device_id": "dev_e077d75a372c794823dd"
+        }
+    },
+    "profiles": {
+        "usr_ee82cabb63a1df7bf110": {
+            "user_id": "usr_ee82cabb63a1df7bf110",
+            "devices": {
+                "dev_e077d75a372c794823dd": {
+                    "first_seen": "2026-04-18T15:19:39+00:00",
+                    "last_seen": "2026-04-18T15:19:39+00:00",
+                    "last_ip": "::1",
+                    "label": "Safari on macOS",
+                    "signals": {
+                        "browser": "Safari",
+                        "os": "macOS",
+                        "device_type": "Desktop",
+                        "screen": "1728x1117",
+                        "timezone": "Europe/Istanbul",
+                        "language": "en-US",
+                        "ip": "::1"
+                    },
+                    "signature": "a493e8d78ba58b1ef058efca803d292140f53bcf7f9ac8682984f4505dabaad6",
+                    "latest_classification": "new"
+                }
+            }
+        }
+    }
+}

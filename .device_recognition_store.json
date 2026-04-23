@@ -1,0 +1,123 @@
+{
+    "accounts": {
+        "632bfde329e554f3a691744fd7f94efec149388e304de57e66b1e12c181b83b5": {
+            "user_id": "usr_e2e15208ad854f9b3285",
+            "devices": [],
+            "signature_map": []
+        },
+        "84868234855c8188a7ecb9981b807353e66bd61f5c43d3394dfb2a16042e0bea": {
+            "user_id": "usr_c68b4712345fc6e3f7c6",
+            "devices": {
+                "dev_0ef77519f1a0a24c8b2a": {
+                    "first_seen": "2026-04-22T11:34:25+00:00",
+                    "last_seen": "2026-04-22T11:34:25+00:00",
+                    "last_ip": "::1",
+                    "label": "Chrome on Windows",
+                    "signals": {
+                        "browser": "Chrome",
+                        "os": "Windows",
+                        "device_type": "Desktop",
+                        "screen": "1536x864",
+                        "timezone": "Asia/Aden",
+                        "language": "ar",
+                        "ip": "::1"
+                    },
+                    "signature": "66759131e24c49e99ac9dd3ad713ccdd843071c5b37e674b67ae0a72e1101b42",
+                    "latest_classification": "new"
+                }
+            },
+            "signature_map": {
+                "66759131e24c49e99ac9dd3ad713ccdd843071c5b37e674b67ae0a72e1101b42": "dev_0ef77519f1a0a24c8b2a"
+            }
+        },
+        "a01f792ba5723c17681c887471d9e6f637fc87b5d97b7c295f7bff2a171701f9": {
+            "user_id": "usr_307c3cd031cbd059cfdd",
+            "devices": {
+                "dev_3709710120af21c6b01d": {
+                    "first_seen": "2026-04-22T11:46:45+00:00",
+                    "last_seen": "2026-04-22T11:46:45+00:00",
+                    "last_ip": "::1",
+                    "label": "Chrome on Windows",
+                    "signals": {
+                        "browser": "Chrome",
+                        "os": "Windows",
+                        "device_type": "Desktop",
+                        "screen": "1536x864",
+                        "timezone": "Asia/Aden",
+                        "language": "ar",
+                        "ip": "::1"
+                    },
+                    "signature": "66759131e24c49e99ac9dd3ad713ccdd843071c5b37e674b67ae0a72e1101b42",
+                    "latest_classification": "new"
+                },
+                "dev_dc54c1c5e2cad7cdc9a8": {
+                    "first_seen": "2026-04-22T11:46:45+00:00",
+                    "last_seen": "2026-04-22T11:46:52+00:00",
+                    "last_ip": "::1",
+                    "label": "Chrome on Windows",
+                    "signals": {
+                        "browser": "Chrome",
+                        "os": "Windows",
+                        "device_type": "Desktop",
+                        "screen": "1536x864",
+                        "timezone": "Asia/Aden",
+                        "language": "ar",
+                        "ip": "::1"
+                    },
+                    "signature": "66759131e24c49e99ac9dd3ad713ccdd843071c5b37e674b67ae0a72e1101b42",
+                    "latest_classification": "new"
+                }
+            }
+        },
+        "43df1eef6aaae69404fc0354cd580d1bbc67c308114a4298cbe12092465f5fdd": {
+            "user_id": "usr_02006060a279ff4f07f8",
+            "devices": []
+        },
+        "4d89bca46254951a468ff1eba9cd7f26bb3a6aa91a94b11842af2a0ed34ad073": {
+            "user_id": "usr_6b0c996b275361d9f622",
+            "devices": []
+        },
+        "63a412be57f25c40d7aeaf78d21689eefeb0f695235d0ecd8a2a4a40ca0484cc": {
+            "user_id": "usr_f4a4c869d3ad259e32a1",
+            "devices": []
+        },
+        "011ba9aab67458d2e8804cf2fa6326778042898d3e76463f811d6af5d6eab1e7": {
+            "user_id": "usr_3bac557f99ffac172fc8",
+            "devices": []
+        },
+        "31a260683058ceb971805990605b623ccefc980498a5c0a4f3c1f9346f2d1efc": {
+            "user_id": "usr_18546f337111aaddfe41",
+            "devices": []
+        },
+        "d91bd240f2a700d4521ac9ce5ec3b568c6682c448351da8fde62a394bbfb68ce": {
+            "user_id": "usr_e3daec9de311c7e27fa2",
+            "devices": []
+        },
+        "cb596b38b8c26a1f535785a97e5b6e1f90d60fa7ba7f50f32db48954ce4d8f42": {
+            "user_id": "usr_454da323f1ea733a88b2",
+            "devices": []
+        },
+        "ce40b9419fffc9415f1f5cb761082ebc8a83b59461604c39fb57153eaf394a7a": {
+            "user_id": "usr_9ca56184e0e33c68a547",
+            "devices": []
+        },
+        "56aeb4d243456f0e56b17a4e5b9269177dc825099392a5ceddf28106fe12906b": {
+            "user_id": "usr_a3cb3c928538f038347c",
+            "devices": []
+        },
+        "72467515bf85ffb4f1bc4211bad38bc09ae9ddb977f1897ed7ed2b753676312c": {
+            "user_id": "usr_56b569c0f8028eb48307",
+            "devices": []
+        }
+    },
+    "global_signature_map": {
+        "66759131e24c49e99ac9dd3ad713ccdd843071c5b37e674b67ae0a72e1101b42": "dev_dc54c1c5e2cad7cdc9a8"
+    },
+    "device_ownership": {
+        "66759131e24c49e99ac9dd3ad713ccdd843071c5b37e674b67ae0a72e1101b42": {
+            "account_key": "84868234855c8188a7ecb9981b807353e66bd61f5c43d3394dfb2a16042e0bea",
+            "user_id": "usr_c68b4712345fc6e3f7c6",
+            "device_id": "dev_0ef77519f1a0a24c8b2a"
+        }
+    }
+}
