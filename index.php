@@ -1,14 +1,14 @@
 <?php
 declare(strict_types=1);
 
+const DEVICE_STORE_FILE = __DIR__ . '/.device_recognition_store.json';
+const ATTENDANCE_STORE_FILE = __DIR__ . '/.attendance_store.json';
+const SECURITY_LOG_FILE = __DIR__ . '/security.log';
+const TRUSTED_DEVICE_COOKIE = 'trusted_device_token';
+
 function getClientIp(): string
 {
-    $keys = [
-        'HTTP_CF_CONNECTING_IP',
-        'HTTP_CLIENT_IP',
-        'HTTP_X_FORWARDED_FOR',
-        'REMOTE_ADDR',
-    ];
+    $keys = ['HTTP_CF_CONNECTING_IP', 'HTTP_CLIENT_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'];
 
     foreach ($keys as $key) {
         if (!empty($_SERVER[$key])) {
@@ -22,102 +22,81 @@ function getClientIp(): string
     return 'Unavailable';
 }
 
-function normalizeAccountKey(string $raw): string
+function normalizeEmail(string $email): string
 {
-    return strtolower(trim($raw));
+    return strtolower(trim($email));
 }
 
-function loadStore(string $path): array
+function loadJsonFile(string $path, array $default): array
 {
     if (!file_exists($path)) {
-        return ['accounts' => [], 'global_signature_map' => [], 'device_ownership' => []];
+        return $default;
     }
 
     $json = file_get_contents($path);
-    if ($json === false || $json === '') {
-        return ['accounts' => [], 'global_signature_map' => [], 'device_ownership' => []];
+    if ($json === false || trim($json) === '') {
+        return $default;
     }
 
-    $data = json_decode($json, true);
-    if (!is_array($data)) {
-        return ['accounts' => [], 'global_signature_map' => [], 'device_ownership' => []];
-    }
-
-    if (!isset($data['accounts']) || !is_array($data['accounts'])) {
-        $data['accounts'] = [];
-    }
-    if (!isset($data['global_signature_map']) || !is_array($data['global_signature_map'])) {
-        $data['global_signature_map'] = [];
-    }
-    if (!isset($data['device_ownership']) || !is_array($data['device_ownership'])) {
-        $data['device_ownership'] = [];
-    }
-
-    return $data;
+    $decoded = json_decode($json, true);
+    return is_array($decoded) ? $decoded : $default;
 }
 
-function saveStore(string $path, array $store): void
+function saveJsonFile(string $path, array $data): void
 {
-    $fp = fopen($path, 'c+');
-    if ($fp === false) {
+    $handle = fopen($path, 'c+');
+    if ($handle === false) {
         return;
     }
 
-    if (flock($fp, LOCK_EX)) {
-        ftruncate($fp, 0);
-        rewind($fp);
-        fwrite($fp, json_encode($store, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-        fflush($fp);
-        flock($fp, LOCK_UN);
+    if (flock($handle, LOCK_EX)) {
+        ftruncate($handle, 0);
+        rewind($handle);
+        fwrite($handle, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        fflush($handle);
+        flock($handle, LOCK_UN);
     }
 
-    fclose($fp);
+    fclose($handle);
 }
 
-function getAccountHashSecret(): string
+function loadDeviceStore(): array
 {
-    $fromEnv = (string) getenv('DEVICE_ACCOUNT_HMAC_SECRET');
-    if ($fromEnv !== '' && strlen($fromEnv) >= 32) {
-        return $fromEnv;
-    }
+    $store = loadJsonFile(DEVICE_STORE_FILE, [
+        'users' => [],
+        'device_owner_by_signature' => [],
+        'device_owner_by_fingerprint' => [],
+        'device_owner_by_installation' => [],
+        'trusted_tokens' => [],
+    ]);
 
-    return 'change-this-default-secret-in-production-please-32+';
-}
+    $store['users'] = isset($store['users']) && is_array($store['users']) ? $store['users'] : [];
+    $store['device_owner_by_signature'] = isset($store['device_owner_by_signature']) && is_array($store['device_owner_by_signature']) ? $store['device_owner_by_signature'] : [];
+    $store['device_owner_by_fingerprint'] = isset($store['device_owner_by_fingerprint']) && is_array($store['device_owner_by_fingerprint']) ? $store['device_owner_by_fingerprint'] : [];
+    $store['device_owner_by_installation'] = isset($store['device_owner_by_installation']) && is_array($store['device_owner_by_installation']) ? $store['device_owner_by_installation'] : [];
+    $store['trusted_tokens'] = isset($store['trusted_tokens']) && is_array($store['trusted_tokens']) ? $store['trusted_tokens'] : [];
 
-function hashAccountKey(string $accountKey, string $secret): string
-{
-    return hash_hmac('sha256', $accountKey, $secret);
-}
-
-function migrateStoreAccountKeys(array $store, string $secret): array
-{
-    $accounts = (array) ($store['accounts'] ?? []);
-    $migrated = [];
-
-    foreach ($accounts as $key => $data) {
-        $normalizedKey = normalizeAccountKey((string) $key);
-        $isHashed = (bool) preg_match('/^[a-f0-9]{64}$/', $normalizedKey);
-        $targetKey = $isHashed ? $normalizedKey : hashAccountKey($normalizedKey, $secret);
-
-        if (!isset($migrated[$targetKey])) {
-            $migrated[$targetKey] = $data;
-            continue;
-        }
-
-        $existingDevices = (array) ($migrated[$targetKey]['devices'] ?? []);
-        $incomingDevices = (array) ($data['devices'] ?? []);
-        $migrated[$targetKey]['devices'] = $existingDevices + $incomingDevices;
-
-        if (empty($migrated[$targetKey]['user_id']) && !empty($data['user_id'])) {
-            $migrated[$targetKey]['user_id'] = $data['user_id'];
-        }
-    }
-
-    $store['accounts'] = $migrated;
     return $store;
 }
 
-function logSecurityEvent(string $path, string $eventType, array $details = []): void
+function saveDeviceStore(array $store): void
+{
+    saveJsonFile(DEVICE_STORE_FILE, $store);
+}
+
+function loadAttendanceStore(): array
+{
+    $store = loadJsonFile(ATTENDANCE_STORE_FILE, ['records' => []]);
+    $store['records'] = isset($store['records']) && is_array($store['records']) ? $store['records'] : [];
+    return $store;
+}
+
+function saveAttendanceStore(array $store): void
+{
+    saveJsonFile(ATTENDANCE_STORE_FILE, $store);
+}
+
+function logSecurityEvent(string $eventType, array $details = []): void
 {
     $entry = [
         'timestamp_utc' => gmdate('c'),
@@ -127,86 +106,26 @@ function logSecurityEvent(string $path, string $eventType, array $details = []):
         'details' => $details,
     ];
 
-    $line = json_encode($entry, JSON_UNESCAPED_SLASHES) . PHP_EOL;
-    file_put_contents($path, $line, FILE_APPEND | LOCK_EX);
+    file_put_contents(SECURITY_LOG_FILE, json_encode($entry, JSON_UNESCAPED_SLASHES) . PHP_EOL, FILE_APPEND | LOCK_EX);
 }
 
-function enforceRateLimit(string $path, string $ip, int $maxAttempts, int $windowSeconds): array
+function hashEmail(string $email): string
 {
-    $now = time();
-    $key = $ip !== '' ? $ip : 'unknown';
-    $fp = fopen($path, 'c+');
-    if ($fp === false) {
-        return ['allowed' => true, 'retry_after' => 0];
+    $secret = (string) getenv('DEVICE_ACCOUNT_HMAC_SECRET');
+    if ($secret === '') {
+        $secret = 'replace-this-with-a-real-secret-in-production-please';
     }
 
-    $allowed = true;
-    $retryAfter = 0;
-
-    if (flock($fp, LOCK_EX)) {
-        $raw = stream_get_contents($fp);
-        $data = json_decode($raw !== false ? $raw : '', true);
-        if (!is_array($data)) {
-            $data = [];
-        }
-
-        $records = (array) ($data[$key] ?? []);
-        $fresh = [];
-        foreach ($records as $timestamp) {
-            $ts = (int) $timestamp;
-            if (($now - $ts) < $windowSeconds) {
-                $fresh[] = $ts;
-            }
-        }
-
-        if (count($fresh) >= $maxAttempts) {
-            $allowed = false;
-            sort($fresh);
-            $oldest = (int) ($fresh[0] ?? $now);
-            $retryAfter = max(1, $windowSeconds - ($now - $oldest));
-        } else {
-            $fresh[] = $now;
-        }
-
-        $data[$key] = $fresh;
-        ftruncate($fp, 0);
-        rewind($fp);
-        fwrite($fp, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-        fflush($fp);
-        flock($fp, LOCK_UN);
-    }
-
-    fclose($fp);
-    return ['allowed' => $allowed, 'retry_after' => $retryAfter];
+    return hash_hmac('sha256', $email, $secret);
 }
 
-function validateSignalsAgainstUserAgent(array $signals, string $ua): array
+function createUniqueId(string $prefix): string
 {
-    $expected = [
-        'browser' => detectBrowser($ua),
-        'os' => detectOs($ua),
-        'device_type' => detectDeviceType($ua),
-    ];
-
-    $mismatches = [];
-    foreach ($expected as $field => $expectedValue) {
-        $actualValue = (string) ($signals[$field] ?? 'Unknown');
-        if (
-            stripos($actualValue, 'Unknown') !== 0 &&
-            stripos($expectedValue, 'Unknown') !== 0 &&
-            strtolower($actualValue) !== strtolower($expectedValue)
-        ) {
-            $mismatches[$field] = [
-                'expected' => $expectedValue,
-                'actual' => $actualValue,
-            ];
-        }
+    try {
+        return $prefix . '_' . bin2hex(random_bytes(10));
+    } catch (Throwable $e) {
+        return $prefix . '_' . substr(hash('sha256', uniqid((string) mt_rand(), true)), 0, 20);
     }
-
-    return [
-        'is_valid' => count($mismatches) === 0,
-        'mismatches' => $mismatches,
-    ];
 }
 
 function detectBrowser(string $ua): string
@@ -264,23 +183,6 @@ function detectDeviceType(string $ua): string
     return 'Desktop';
 }
 
-function parseSignals(array $inputSignals, string $ua): array
-{
-    $browser = trim((string) ($inputSignals['browser'] ?? ''));
-    $os = trim((string) ($inputSignals['os'] ?? ''));
-    $deviceType = trim((string) ($inputSignals['device_type'] ?? ''));
-
-    return [
-        'browser' => $browser !== '' ? $browser : detectBrowser($ua),
-        'os' => $os !== '' ? $os : detectOs($ua),
-        'device_type' => $deviceType !== '' ? $deviceType : detectDeviceType($ua),
-        'screen' => trim((string) ($inputSignals['screen'] ?? 'Unknown')),
-        'timezone' => trim((string) ($inputSignals['timezone'] ?? 'Unknown')),
-        'language' => trim((string) ($inputSignals['language'] ?? 'Unknown')),
-        'ip' => getClientIp(),
-    ];
-}
-
 function cleanSignalValue(mixed $value, int $maxLength = 80): string
 {
     $text = trim((string) $value);
@@ -296,80 +198,91 @@ function cleanSignalValue(mixed $value, int $maxLength = 80): string
     return $text !== '' ? $text : 'Unknown';
 }
 
-function validateAndNormalizeSignals(mixed $decoded): ?array
+function parseSignals(string $signalsRaw): ?array
 {
+    if (strlen($signalsRaw) > 4096) {
+        return null;
+    }
+
+    $decoded = json_decode($signalsRaw, true);
     if (!is_array($decoded)) {
         return null;
     }
 
+    $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+
     return [
-        'browser' => cleanSignalValue($decoded['browser'] ?? '', 40),
-        'os' => cleanSignalValue($decoded['os'] ?? '', 40),
-        'device_type' => cleanSignalValue($decoded['device_type'] ?? '', 20),
-        'screen' => cleanSignalValue($decoded['screen'] ?? '', 40),
-        'timezone' => cleanSignalValue($decoded['timezone'] ?? '', 60),
-        'language' => cleanSignalValue($decoded['language'] ?? '', 20),
+        'browser' => cleanSignalValue($decoded['browser'] ?? detectBrowser($ua), 40),
+        'os' => cleanSignalValue($decoded['os'] ?? detectOs($ua), 40),
+        'device_type' => cleanSignalValue($decoded['device_type'] ?? detectDeviceType($ua), 20),
+        'screen' => cleanSignalValue($decoded['screen'] ?? 'Unknown', 40),
+        'timezone' => cleanSignalValue($decoded['timezone'] ?? 'Unknown', 60),
+        'language' => cleanSignalValue($decoded['language'] ?? 'Unknown', 20),
+        'platform' => cleanSignalValue($decoded['platform'] ?? 'Unknown', 40),
+        'device_pixel_ratio' => cleanSignalValue($decoded['device_pixel_ratio'] ?? 'Unknown', 20),
+        'hardware_concurrency' => cleanSignalValue($decoded['hardware_concurrency'] ?? 'Unknown', 20),
+        'max_touch_points' => cleanSignalValue($decoded['max_touch_points'] ?? 'Unknown', 20),
+        'installation_id' => cleanSignalValue($decoded['installation_id'] ?? '', 120),
+        'ip' => getClientIp(),
     ];
 }
 
-function rebuildOwnershipMap(array $accounts): array
+function validateSignalsAgainstUserAgent(array $signals): bool
 {
-    $ownership = [];
-    foreach ($accounts as $accountKey => $accountData) {
-        $userId = (string) ($accountData['user_id'] ?? '');
-        $devices = (array) ($accountData['devices'] ?? []);
-
-        foreach ($devices as $deviceId => $deviceData) {
-            $signature = (string) ($deviceData['signature'] ?? '');
-            if ($signature === '' || isset($ownership[$signature])) {
-                continue;
-            }
-
-            $ownership[$signature] = [
-                'account_key' => (string) $accountKey,
-                'user_id' => $userId,
-                'device_id' => (string) $deviceId,
-            ];
-        }
-    }
-
-    return $ownership;
-}
-
-function scoreSignalSimilarity(array $candidate, array $stored): int
-{
-    $score = 0;
-    $weights = [
-        'os' => 3,
-        'device_type' => 2,
-        'screen' => 2,
-        'timezone' => 1,
-        'language' => 1,
-        'browser' => 1,
+    $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+    $checks = [
+        'browser' => detectBrowser($ua),
+        'os' => detectOs($ua),
+        'device_type' => detectDeviceType($ua),
     ];
 
-    foreach ($weights as $field => $weight) {
-        if (($candidate[$field] ?? '') !== '' && ($candidate[$field] ?? '') === ($stored[$field] ?? null)) {
-            $score += $weight;
+    foreach ($checks as $field => $expected) {
+        $actual = (string) ($signals[$field] ?? 'Unknown');
+        if (
+            stripos($expected, 'Unknown') !== 0 &&
+            stripos($actual, 'Unknown') !== 0 &&
+            strtolower($actual) !== strtolower($expected)
+        ) {
+            return false;
         }
     }
 
-    return $score;
+    return true;
 }
 
-function buildCrossBrowserSignature(array $signals): string
+function buildDeviceSignature(array $signals): string
 {
-    $payload = strtolower(
-        implode('|', [
-            (string) ($signals['os'] ?? ''),
-            (string) ($signals['device_type'] ?? ''),
-            (string) ($signals['screen'] ?? ''),
-            (string) ($signals['timezone'] ?? ''),
-            (string) ($signals['language'] ?? ''),
-        ])
-    );
+    return hash('sha256', strtolower(implode('|', [
+        (string) ($signals['browser'] ?? ''),
+        (string) ($signals['os'] ?? ''),
+        (string) ($signals['platform'] ?? ''),
+        (string) ($signals['device_type'] ?? ''),
+        (string) ($signals['screen'] ?? ''),
+        (string) ($signals['timezone'] ?? ''),
+        (string) ($signals['language'] ?? ''),
+        (string) ($signals['device_pixel_ratio'] ?? ''),
+        (string) ($signals['hardware_concurrency'] ?? ''),
+        (string) ($signals['max_touch_points'] ?? ''),
+    ])));
+}
 
-    return hash('sha256', $payload);
+function buildDeviceFingerprint(array $signals): string
+{
+    return hash('sha256', strtolower(implode('|', [
+        (string) ($signals['os'] ?? ''),
+        (string) ($signals['platform'] ?? ''),
+        (string) ($signals['device_type'] ?? ''),
+        (string) ($signals['screen'] ?? ''),
+        (string) ($signals['timezone'] ?? ''),
+        (string) ($signals['device_pixel_ratio'] ?? ''),
+        (string) ($signals['hardware_concurrency'] ?? ''),
+        (string) ($signals['max_touch_points'] ?? ''),
+    ])));
+}
+
+function buildDeviceLabel(array $signals): string
+{
+    return (string) ($signals['browser'] ?? 'Unknown Browser') . ' on ' . (string) ($signals['os'] ?? 'Unknown OS');
 }
 
 function ipPattern(string $ip): string
@@ -379,65 +292,248 @@ function ipPattern(string $ip): string
     }
 
     if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-        $packed = inet_pton($ip);
-        if ($packed === false) {
-            return 'Unavailable';
-        }
-
-        $parts = unpack('n8', $packed);
-        if (!is_array($parts)) {
-            return 'Unavailable';
-        }
-
-        return sprintf(
-            '%x:%x:%x:%x:*:*:*:*',
-            (int) ($parts[1] ?? 0),
-            (int) ($parts[2] ?? 0),
-            (int) ($parts[3] ?? 0),
-            (int) ($parts[4] ?? 0)
-        );
+        return substr($ip, 0, 12) . '*';
     }
 
     $parts = explode('.', $ip);
-    if (count($parts) === 4) {
-        return $parts[0] . '.' . $parts[1] . '.*.*';
-    }
-
-    return 'Unavailable';
+    return count($parts) === 4 ? $parts[0] . '.' . $parts[1] . '.*.*' : 'Unavailable';
 }
 
-function buildDeviceLabel(array $signals): string
+function scoreSignals(array $current, array $stored): int
 {
-    return ($signals['browser'] ?? 'Unknown Browser') . ' on ' . ($signals['os'] ?? 'Unknown OS');
-}
+    $weights = [
+        'os' => 3,
+        'device_type' => 2,
+        'screen' => 2,
+        'timezone' => 1,
+        'language' => 1,
+        'browser' => 1,
+    ];
 
-function idExists(array $store, string $kind, string $id): bool
-{
-    foreach ((array) ($store['accounts'] ?? []) as $accountData) {
-        if ($kind === 'user' && (string) ($accountData['user_id'] ?? '') === $id) {
-            return true;
-        }
-
-        if ($kind === 'device' && isset($accountData['devices'][$id])) {
-            return true;
+    $score = 0;
+    foreach ($weights as $field => $weight) {
+        if (($current[$field] ?? '') !== '' && ($current[$field] ?? '') === ($stored[$field] ?? null)) {
+            $score += $weight;
         }
     }
 
-    return false;
+    return $score;
 }
 
-function generateUniqueId(array $store, string $prefix, string $kind): string
+function createTrustedToken(): string
 {
-    do {
-        try {
-            $id = $prefix . '_' . bin2hex(random_bytes(10));
-        } catch (Throwable $e) {
-            $id = $prefix . '_' . hash('sha256', uniqid((string) mt_rand(), true) . microtime(true));
-            $id = substr($id, 0, strlen($prefix) + 1 + 20);
-        }
-    } while (idExists($store, $kind, $id));
+    try {
+        return bin2hex(random_bytes(32));
+    } catch (Throwable $e) {
+        return hash('sha256', uniqid((string) mt_rand(), true));
+    }
+}
 
-    return $id;
+function hashTrustedToken(string $token): string
+{
+    return hash('sha256', $token);
+}
+
+function setTrustedCookie(string $token): void
+{
+    setcookie(TRUSTED_DEVICE_COOKIE, $token, [
+        'expires' => time() + 60 * 60 * 24 * 180,
+        'path' => '/',
+        'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,
+        'samesite' => 'Strict',
+    ]);
+
+    $_COOKIE[TRUSTED_DEVICE_COOKIE] = $token;
+}
+
+function clearTrustedCookie(): void
+{
+    setcookie(TRUSTED_DEVICE_COOKIE, '', [
+        'expires' => time() - 3600,
+        'path' => '/',
+        'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,
+        'samesite' => 'Strict',
+    ]);
+
+    unset($_COOKIE[TRUSTED_DEVICE_COOKIE]);
+}
+
+function storeTrustedSession(array $sessionData): void
+{
+    $_SESSION['trusted_auth'] = $sessionData;
+}
+
+function clearTrustedSession(): void
+{
+    unset($_SESSION['trusted_auth']);
+}
+
+function getTrustedSession(): ?array
+{
+    $value = $_SESSION['trusted_auth'] ?? null;
+    return is_array($value) ? $value : null;
+}
+
+function issueTrustedAccess(array &$store, string $emailHash, string $userId, string $deviceId, string $signature): void
+{
+    $token = createTrustedToken();
+    $store['trusted_tokens'][hashTrustedToken($token)] = [
+        'email_hash' => $emailHash,
+        'user_id' => $userId,
+        'device_id' => $deviceId,
+        'signature' => $signature,
+        'created_at' => gmdate('c'),
+        'last_used_at' => gmdate('c'),
+    ];
+
+    setTrustedCookie($token);
+    storeTrustedSession([
+        'email_hash' => $emailHash,
+        'user_id' => $userId,
+        'device_id' => $deviceId,
+        'signature' => $signature,
+    ]);
+}
+
+function revokeTrustedAccess(): void
+{
+    clearTrustedCookie();
+    clearTrustedSession();
+}
+
+function resolveTrustedAuthFromCookie(array &$store, ?string $expectedSignature = null): ?array
+{
+    $token = (string) ($_COOKIE[TRUSTED_DEVICE_COOKIE] ?? '');
+    if ($token === '') {
+        return null;
+    }
+
+    $tokenHash = hashTrustedToken($token);
+    $tokenRow = $store['trusted_tokens'][$tokenHash] ?? null;
+    if (!is_array($tokenRow)) {
+        return null;
+    }
+
+    $emailHash = (string) ($tokenRow['email_hash'] ?? '');
+    $userId = (string) ($tokenRow['user_id'] ?? '');
+    $deviceId = (string) ($tokenRow['device_id'] ?? '');
+    $storedSignature = (string) ($tokenRow['signature'] ?? '');
+    $userRow = $store['users'][$emailHash] ?? null;
+    $deviceRow = is_array($userRow) ? ($userRow['devices'][$deviceId] ?? null) : null;
+
+    if (!is_array($userRow) || !is_array($deviceRow)) {
+        return null;
+    }
+
+    if ($expectedSignature !== null && $storedSignature !== $expectedSignature) {
+        return null;
+    }
+
+    $store['trusted_tokens'][$tokenHash]['last_used_at'] = gmdate('c');
+    $store['users'][$emailHash]['devices'][$deviceId]['last_seen'] = gmdate('c');
+    $store['users'][$emailHash]['devices'][$deviceId]['last_ip'] = getClientIp();
+
+    $sessionData = [
+        'email_hash' => $emailHash,
+        'user_id' => $userId,
+        'device_id' => $deviceId,
+        'signature' => $storedSignature,
+    ];
+
+    storeTrustedSession($sessionData);
+    return $sessionData;
+}
+
+function getAttendanceHistory(string $userId): array
+{
+    $store = loadAttendanceStore();
+    $records = array_values(array_filter($store['records'], static function ($record) use ($userId): bool {
+        return is_array($record) && (string) ($record['user_id'] ?? '') === $userId;
+    }));
+
+    usort($records, static function (array $a, array $b): int {
+        return strcmp((string) ($b['date_utc'] ?? ''), (string) ($a['date_utc'] ?? ''));
+    });
+
+    return array_slice($records, 0, 7);
+}
+
+function getTodayAttendanceRecord(string $userId, string $deviceId): ?array
+{
+    $store = loadAttendanceStore();
+    $today = gmdate('Y-m-d');
+
+    foreach ($store['records'] as $record) {
+        if (
+            (string) ($record['date_utc'] ?? '') === $today &&
+            (string) ($record['user_id'] ?? '') === $userId &&
+            (string) ($record['device_id'] ?? '') === $deviceId
+        ) {
+            return $record;
+        }
+    }
+
+    return null;
+}
+
+function markCheckIn(string $emailHash, string $userId, string $deviceId): array
+{
+    $store = loadAttendanceStore();
+    $today = gmdate('Y-m-d');
+
+    foreach ($store['records'] as $record) {
+        if (
+            (string) ($record['date_utc'] ?? '') === $today &&
+            (string) ($record['user_id'] ?? '') === $userId &&
+            (string) ($record['device_id'] ?? '') === $deviceId
+        ) {
+            return ['status' => 'already_checked_in', 'record' => $record];
+        }
+    }
+
+    $record = [
+        'date_utc' => $today,
+        'check_in_utc' => gmdate('c'),
+        'check_out_utc' => null,
+        'email_hash' => $emailHash,
+        'user_id' => $userId,
+        'device_id' => $deviceId,
+        'ip' => getClientIp(),
+    ];
+
+    $store['records'][] = $record;
+    saveAttendanceStore($store);
+
+    return ['status' => 'checked_in', 'record' => $record];
+}
+
+function markCheckOut(string $emailHash, string $userId, string $deviceId): array
+{
+    $store = loadAttendanceStore();
+    $today = gmdate('Y-m-d');
+
+    foreach ($store['records'] as $index => $record) {
+        if (
+            (string) ($record['date_utc'] ?? '') === $today &&
+            (string) ($record['user_id'] ?? '') === $userId &&
+            (string) ($record['device_id'] ?? '') === $deviceId
+        ) {
+            if (!empty($record['check_out_utc'])) {
+                return ['status' => 'already_checked_out', 'record' => $record];
+            }
+
+            $record['check_out_utc'] = gmdate('c');
+            $record['last_ip'] = getClientIp();
+            $store['records'][$index] = $record;
+            saveAttendanceStore($store);
+
+            return ['status' => 'checked_out', 'record' => $record];
+        }
+    }
+
+    return ['status' => 'check_in_required', 'record' => null];
 }
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
@@ -452,244 +548,331 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 }
 
 if (empty($_SESSION['csrf_token'])) {
-    try {
-        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-    } catch (Throwable $e) {
-        $_SESSION['csrf_token'] = hash('sha256', uniqid((string) mt_rand(), true) . microtime(true));
-    }
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
-$csrfToken = (string) $_SESSION['csrf_token'];
 
 header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'");
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 
-$storePath = __DIR__ . '/.device_recognition_store.json';
-$rateLimitPath = __DIR__ . '/.rate_limit_store.json';
-$securityLogPath = __DIR__ . '/security.log';
-$accountHashSecret = getAccountHashSecret();
+$csrfToken = (string) $_SESSION['csrf_token'];
+$store = loadDeviceStore();
+$storeChanged = false;
+
+$errorMessage = '';
+$successMessage = '';
 $results = null;
+$attendanceHistory = [];
+$todayAttendance = null;
 $trustedDevices = [];
-$accountInput = '';
 $resolvedUserId = 'Not assigned yet';
 $resolvedDeviceId = 'Not assigned yet';
-$errorMessage = '';
+$emailInput = '';
+$showAttendancePage = false;
+$autoRecognize = false;
+$deviceWarnings = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $clientIp = getClientIp();
-    $rateLimit = enforceRateLimit($rateLimitPath, $clientIp, 5, 60);
-    if (!$rateLimit['allowed']) {
-        $errorMessage = 'Too many requests. Please try again in ' . (int) $rateLimit['retry_after'] . ' seconds.';
-        logSecurityEvent($securityLogPath, 'rate_limit_exceeded', [
-            'retry_after_seconds' => (int) $rateLimit['retry_after'],
-            'ip' => $clientIp,
-        ]);
-    }
-
-    $action = (string) ($_POST['action'] ?? 'recognize');
-    $accountInput = trim((string) ($_POST['account_key'] ?? ''));
-    $accountEmail = normalizeAccountKey($accountInput);
-    $accountKey = hashAccountKey($accountEmail, $accountHashSecret);
+    $action = (string) ($_POST['action'] ?? '');
     $csrfInput = (string) ($_POST['csrf_token'] ?? '');
 
-    if ($errorMessage !== '') {
-        // Stop processing when rate limit is exceeded.
-    } elseif (!hash_equals($csrfToken, $csrfInput)) {
+    if (!hash_equals($csrfToken, $csrfInput)) {
         $errorMessage = 'Invalid CSRF token.';
-        logSecurityEvent($securityLogPath, 'invalid_csrf_token', []);
-    } elseif ($action !== 'recognize') {
-        $errorMessage = 'Invalid action.';
-    } elseif ($accountInput === '') {
-        $errorMessage = 'Account key is required.';
-    } elseif (strlen($accountInput) > 120) {
-        $errorMessage = 'Account key is too long.';
-    } elseif (!filter_var($accountInput, FILTER_VALIDATE_EMAIL)) {
-        $errorMessage = 'Invalid email address.';
-    } else {
-        $signalsRaw = trim((string) ($_POST['signals'] ?? '{}'));
-        if (strlen($signalsRaw) > 4096) {
-            $errorMessage = 'Invalid device signals.';
-        } else {
-            $parsedSignalsInput = validateAndNormalizeSignals(json_decode($signalsRaw, true));
+        logSecurityEvent('invalid_csrf_token');
+    } elseif ($action === 'mark_attendance' || $action === 'mark_checkout') {
+        $auth = getTrustedSession();
+        if (!is_array($auth)) {
+            $auth = resolveTrustedAuthFromCookie($store);
+            if (is_array($auth)) {
+                $storeChanged = true;
+            }
         }
 
-        if (!isset($parsedSignalsInput) || !is_array($parsedSignalsInput)) {
-            $errorMessage = 'Invalid device signals.';
+        if (!is_array($auth)) {
+            revokeTrustedAccess();
+            $errorMessage = 'Trusted device session not found. Re-link this device using its original email only.';
         } else {
-            $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
-            $signals = parseSignals($parsedSignalsInput, $ua);
-            $signature = buildCrossBrowserSignature($signals);
-            $uaValidation = validateSignalsAgainstUserAgent($signals, $ua);
-            $forceSuspiciousByUa = !$uaValidation['is_valid'];
+            $emailHash = (string) ($auth['email_hash'] ?? '');
+            $resolvedUserId = (string) ($auth['user_id'] ?? 'Not assigned yet');
+            $resolvedDeviceId = (string) ($auth['device_id'] ?? 'Not assigned yet');
+            $attendance = $action === 'mark_attendance'
+                ? markCheckIn($emailHash, $resolvedUserId, $resolvedDeviceId)
+                : markCheckOut($emailHash, $resolvedUserId, $resolvedDeviceId);
+            $attendanceHistory = getAttendanceHistory($resolvedUserId);
+            $todayAttendance = getTodayAttendanceRecord($resolvedUserId, $resolvedDeviceId);
+            $trustedDevices = isset($store['users'][$emailHash]['devices']) && is_array($store['users'][$emailHash]['devices'])
+                ? $store['users'][$emailHash]['devices']
+                : [];
+            $showAttendancePage = true;
 
-            $classification = 'new';
-            $confidence = 'low';
-            $reason = 'This account has not seen this device before.';
-            $stepUpRequired = true;
-
-            $store = loadStore($storePath);
-            $store = migrateStoreAccountKeys($store, $accountHashSecret);
-            $store['device_ownership'] = rebuildOwnershipMap((array) ($store['accounts'] ?? []));
-            $globalSignatureMap = (array) ($store['global_signature_map'] ?? []);
-            $ownershipMap = (array) ($store['device_ownership'] ?? []);
-
-            if ($accountKey !== '') {
-                if (!isset($store['accounts'][$accountKey])) {
-                    $store['accounts'][$accountKey] = [
-                        'user_id' => generateUniqueId($store, 'usr', 'user'),
-                        'devices' => [],
-                    ];
-                }
-
-                if (!isset($store['accounts'][$accountKey]['user_id'])) {
-                    $store['accounts'][$accountKey]['user_id'] = generateUniqueId($store, 'usr', 'user');
-                }
-                if (!isset($store['accounts'][$accountKey]['devices']) || !is_array($store['accounts'][$accountKey]['devices'])) {
-                    $store['accounts'][$accountKey]['devices'] = [];
-                }
-
-                $resolvedUserId = (string) $store['accounts'][$accountKey]['user_id'];
-                $devices = (array) $store['accounts'][$accountKey]['devices'];
-                $existingDeviceId = (string) ($globalSignatureMap[$signature] ?? '');
-                $deviceOwner = $ownershipMap[$signature] ?? null;
-
-                if (is_array($deviceOwner) && (string) ($deviceOwner['account_key'] ?? '') !== $accountKey) {
-                    $classification = 'suspicious';
-                    $confidence = 'high';
-                    $reason = 'Blocked: this device is already linked to another user and cannot be reassigned.';
-                    $stepUpRequired = true;
-                    $resolvedDeviceId = 'Locked to another user';
-                    logSecurityEvent($securityLogPath, 'cross_account_device_link_attempt', [
-                        'signature' => $signature,
-                        'attempted_account_hash' => $accountKey,
-                        'owner_account_hash' => (string) ($deviceOwner['account_key'] ?? ''),
-                    ]);
-                } elseif ($existingDeviceId !== '' && isset($devices[$existingDeviceId])) {
-                    $storedSignals = (array) ($devices[$existingDeviceId]['signals'] ?? []);
-                    $matchScore = scoreSignalSimilarity($signals, $storedSignals);
-
-                    $classification = $matchScore >= 6 ? 'known' : 'suspicious';
-                    $confidence = $matchScore >= 8 ? 'high' : 'medium';
-                    $reason = $matchScore >= 6
-                        ? 'Known device: this device remains linked to the same USER ID and DEVICE ID.'
-                        : 'Suspicious device: same DEVICE ID but signals changed more than expected.';
-                    $stepUpRequired = $classification !== 'known';
-
-                    $store['accounts'][$accountKey]['devices'][$existingDeviceId] = [
-                        'first_seen' => (string) ($devices[$existingDeviceId]['first_seen'] ?? gmdate('c')),
-                        'last_seen' => gmdate('c'),
-                        'last_ip' => getClientIp(),
-                        'label' => buildDeviceLabel($signals),
-                        'signals' => $signals,
-                        'signature' => $signature,
-                        'latest_classification' => $classification,
-                    ];
-
-                    $store['global_signature_map'][$signature] = $existingDeviceId;
-                    $store['device_ownership'][$signature] = [
-                        'account_key' => $accountKey,
-                        'user_id' => $resolvedUserId,
-                        'device_id' => $existingDeviceId,
-                    ];
-                    $resolvedDeviceId = $existingDeviceId;
-                } elseif (is_array($deviceOwner) && (string) ($deviceOwner['account_key'] ?? '') === $accountKey) {
-                    $ownedDeviceId = (string) ($deviceOwner['device_id'] ?? '');
-                    if ($ownedDeviceId === '') {
-                        $ownedDeviceId = generateUniqueId($store, 'dev', 'device');
-                    }
-
-                    $firstSeen = gmdate('c');
-                    if (isset($devices[$ownedDeviceId]['first_seen'])) {
-                        $firstSeen = (string) $devices[$ownedDeviceId]['first_seen'];
-                    }
-
-                    $store['accounts'][$accountKey]['devices'][$ownedDeviceId] = [
-                        'first_seen' => $firstSeen,
-                        'last_seen' => gmdate('c'),
-                        'last_ip' => getClientIp(),
-                        'label' => buildDeviceLabel($signals),
-                        'signals' => $signals,
-                        'signature' => $signature,
-                        'latest_classification' => 'known',
-                    ];
-                    $store['global_signature_map'][$signature] = $ownedDeviceId;
-                    $store['device_ownership'][$signature] = [
-                        'account_key' => $accountKey,
-                        'user_id' => $resolvedUserId,
-                        'device_id' => $ownedDeviceId,
-                    ];
-
-                    $resolvedDeviceId = $ownedDeviceId;
-                    $classification = 'known';
-                    $confidence = 'high';
-                    $reason = 'Known device: immutable mapping restored for this account.';
-                    $stepUpRequired = false;
-                } else {
-                    $newDeviceId = generateUniqueId($store, 'dev', 'device');
-                    $store['global_signature_map'][$signature] = $newDeviceId;
-                    $store['device_ownership'][$signature] = [
-                        'account_key' => $accountKey,
-                        'user_id' => $resolvedUserId,
-                        'device_id' => $newDeviceId,
-                    ];
-                    $store['accounts'][$accountKey]['devices'][$newDeviceId] = [
-                        'first_seen' => gmdate('c'),
-                        'last_seen' => gmdate('c'),
-                        'last_ip' => getClientIp(),
-                        'label' => buildDeviceLabel($signals),
-                        'signals' => $signals,
-                        'signature' => $signature,
-                        'latest_classification' => 'new',
-                    ];
-
-                    $resolvedDeviceId = $newDeviceId;
-                    $classification = 'new';
-                    $confidence = 'high';
-                    $reason = 'New device registered and permanently linked to this user.';
-                    $stepUpRequired = true;
-                }
-
-                if ($forceSuspiciousByUa) {
-                    $classification = 'suspicious';
-                    $confidence = 'high';
-                    $reason = 'Suspicious: signals sent by browser do not match HTTP_USER_AGENT.';
-                    $stepUpRequired = true;
-                    logSecurityEvent($securityLogPath, 'signals_user_agent_mismatch', [
-                        'account_hash' => $accountKey,
-                        'signature' => $signature,
-                        'mismatches' => $uaValidation['mismatches'],
-                    ]);
-                }
-
-                if ($classification === 'suspicious') {
-                    logSecurityEvent($securityLogPath, 'suspicious_attempt', [
-                        'account_hash' => $accountKey,
-                        'signature' => $signature,
-                        'reason' => $reason,
-                        'device_id' => $resolvedDeviceId,
-                    ]);
-                }
-
-                saveStore($storePath, $store);
-                $trustedDevices = (array) ($store['accounts'][$accountKey]['devices'] ?? []);
+            if ($attendance['status'] === 'checked_in') {
+                $successMessage = 'Today check-in was recorded successfully.';
+            } elseif ($attendance['status'] === 'already_checked_in') {
+                $errorMessage = 'Today check-in has already been recorded from this device.';
+            } elseif ($attendance['status'] === 'checked_out') {
+                $successMessage = 'Today check-out was recorded successfully.';
+            } elseif ($attendance['status'] === 'already_checked_out') {
+                $errorMessage = 'Today check-out has already been recorded from this device.';
+            } else {
+                $errorMessage = 'Check-in must be recorded before check-out.';
             }
+        }
+    } elseif ($action === 'recognize' || $action === 'auto_recognize') {
+        $signals = parseSignals((string) ($_POST['signals'] ?? '{}'));
 
-            $results = [
-                'action' => $action,
-                'account_key' => $accountKey,
-                'user_id' => $resolvedUserId,
-                'device_id' => $resolvedDeviceId,
-                'classification' => $classification,
-                'confidence' => $confidence,
-                'reason' => $reason,
-                'signals' => $signals,
-                'step_up_required' => $stepUpRequired,
-                'step_up_message' => $stepUpRequired
-                    ? 'Step-up verification required: send a one-time code by email or SMS before sensitive actions.'
-                    : 'No additional challenge required for this session.',
-            ];
+        if ($signals === null) {
+            $errorMessage = 'Invalid device signals.';
+        } elseif (($signals['installation_id'] ?? '') === '' || ($signals['installation_id'] ?? '') === 'Unknown') {
+            $errorMessage = 'Device installation ID is required for strict device locking.';
+        } elseif (!validateSignalsAgainstUserAgent($signals)) {
+            $errorMessage = 'Device verification failed because browser signals do not match the request.';
+            logSecurityEvent('signals_user_agent_mismatch', ['signals' => $signals]);
+        } else {
+            $signature = buildDeviceSignature($signals);
+            $deviceFingerprint = buildDeviceFingerprint($signals);
+            $installationId = (string) ($signals['installation_id'] ?? '');
+
+            if ($action === 'auto_recognize') {
+                $token = (string) ($_COOKIE[TRUSTED_DEVICE_COOKIE] ?? '');
+                $tokenRow = $token !== '' ? ($store['trusted_tokens'][hashTrustedToken($token)] ?? null) : null;
+
+                if (!is_array($tokenRow)) {
+                    revokeTrustedAccess();
+                    $errorMessage = 'Automatic device recognition failed. Enter only the email linked to this device.';
+                    logSecurityEvent('invalid_trusted_device_token');
+                } else {
+                    $emailHash = (string) ($tokenRow['email_hash'] ?? '');
+                    $deviceId = (string) ($tokenRow['device_id'] ?? '');
+                    $userId = (string) ($tokenRow['user_id'] ?? '');
+                    $expectedSignature = (string) ($tokenRow['signature'] ?? '');
+                    $userRow = $store['users'][$emailHash] ?? null;
+                    $deviceRow = is_array($userRow) ? ($userRow['devices'][$deviceId] ?? null) : null;
+
+                    if (!is_array($userRow) || !is_array($deviceRow) || $expectedSignature !== $signature) {
+                        revokeTrustedAccess();
+                        $errorMessage = 'This browser no longer matches the trusted device.';
+                        logSecurityEvent('trusted_device_signature_mismatch', [
+                            'signature' => $signature,
+                            'expected_signature' => $expectedSignature,
+                        ]);
+                    } else {
+                        $resolvedUserId = $userId;
+                        $resolvedDeviceId = $deviceId;
+                        $showAttendancePage = true;
+                        $trustedDevices = (array) ($userRow['devices'] ?? []);
+                        $attendanceHistory = getAttendanceHistory($userId);
+                        $todayAttendance = getTodayAttendanceRecord($userId, $deviceId);
+
+                        $storedSignals = (array) ($deviceRow['signals'] ?? []);
+                        if (($storedSignals['browser'] ?? '') !== ($signals['browser'] ?? '')) {
+                            $deviceWarnings[] = 'Browser warning: current browser is different from the original browser.';
+                        }
+                        if (($storedSignals['os'] ?? '') !== ($signals['os'] ?? '')) {
+                            $deviceWarnings[] = 'Operating system warning: current OS is different from the original OS.';
+                        }
+
+                        $store['trusted_tokens'][hashTrustedToken($token)]['last_used_at'] = gmdate('c');
+                        $store['users'][$emailHash]['devices'][$deviceId]['last_seen'] = gmdate('c');
+                        $store['users'][$emailHash]['devices'][$deviceId]['last_ip'] = getClientIp();
+                        $storeChanged = true;
+                        storeTrustedSession([
+                            'email_hash' => $emailHash,
+                            'user_id' => $userId,
+                            'device_id' => $deviceId,
+                            'signature' => $signature,
+                        ]);
+
+                        $results = [
+                            'classification' => 'known',
+                            'reason' => 'Trusted device verified automatically.',
+                            'signals' => $signals,
+                        ];
+                    }
+                }
+            } else {
+                $emailInput = trim((string) ($_POST['email'] ?? ''));
+                $normalizedEmail = normalizeEmail($emailInput);
+
+                if ($normalizedEmail === '') {
+                    $errorMessage = 'Email is required.';
+                } elseif (strlen($normalizedEmail) > 120) {
+                    $errorMessage = 'Email is too long.';
+                } elseif (!filter_var($normalizedEmail, FILTER_VALIDATE_EMAIL)) {
+                    $errorMessage = 'Invalid email format.';
+                } else {
+                    $emailHash = hashEmail($normalizedEmail);
+                    $existingOwner = $store['device_owner_by_signature'][$signature] ?? null;
+                    $existingFingerprintOwner = $store['device_owner_by_fingerprint'][$deviceFingerprint] ?? null;
+                    $existingInstallationOwner = $store['device_owner_by_installation'][$installationId] ?? null;
+                    $existingUser = $store['users'][$emailHash] ?? null;
+
+                    if (is_array($existingInstallationOwner) && (string) ($existingInstallationOwner['email_hash'] ?? '') !== $emailHash) {
+                        $errorMessage = 'This device is already linked to another employee email. You cannot use a new email on the same device.';
+                        $resolvedDeviceId = 'Locked to another employee';
+                        logSecurityEvent('cross_account_installation_link_attempt', [
+                            'installation_id' => $installationId,
+                            'attempted_email_hash' => $emailHash,
+                            'owner_email_hash' => (string) ($existingInstallationOwner['email_hash'] ?? ''),
+                        ]);
+                    } elseif (is_array($existingFingerprintOwner) && (string) ($existingFingerprintOwner['email_hash'] ?? '') !== $emailHash) {
+                        $errorMessage = 'This device is already linked to another employee email, and a second email cannot be entered from another browser on the same device.';
+                        $resolvedDeviceId = 'Locked to another employee';
+                        logSecurityEvent('cross_account_device_fingerprint_link_attempt', [
+                            'fingerprint' => $deviceFingerprint,
+                            'attempted_email_hash' => $emailHash,
+                            'owner_email_hash' => (string) ($existingFingerprintOwner['email_hash'] ?? ''),
+                        ]);
+                    } elseif (is_array($existingOwner) && (string) ($existingOwner['email_hash'] ?? '') !== $emailHash) {
+                        $errorMessage = 'This device is linked to a different email, and a second email cannot be registered on it.';
+                        $resolvedDeviceId = 'Locked to another email';
+                        logSecurityEvent('cross_account_device_link_attempt', [
+                            'signature' => $signature,
+                            'attempted_email_hash' => $emailHash,
+                            'owner_email_hash' => (string) ($existingOwner['email_hash'] ?? ''),
+                        ]);
+                    } elseif (
+                        is_array($existingUser) &&
+                        !empty($existingUser['devices']) &&
+                        !isset($existingUser['devices_by_signature'][$signature]) &&
+                        !(
+                            is_array($existingFingerprintOwner) &&
+                            (string) ($existingFingerprintOwner['email_hash'] ?? '') === $emailHash &&
+                            isset($existingUser['devices'][(string) ($existingFingerprintOwner['device_id'] ?? '')])
+                        )
+                    ) {
+                        $errorMessage = 'This email is already linked to another device and cannot be used on a new device.';
+                        $resolvedDeviceId = 'Email linked to another device';
+                        logSecurityEvent('second_device_blocked_for_email', [
+                            'email_hash' => $emailHash,
+                            'signature' => $signature,
+                        ]);
+                    } else {
+                        if (!is_array($existingUser)) {
+                            $existingUser = [
+                                'user_id' => createUniqueId('usr'),
+                                'devices' => [],
+                                'devices_by_signature' => [],
+                                'registered_at' => gmdate('c'),
+                            ];
+                        }
+
+                        $deviceId = (string) ($existingUser['devices_by_signature'][$signature] ?? '');
+                        if (
+                            $deviceId === '' &&
+                            is_array($existingFingerprintOwner) &&
+                            (string) ($existingFingerprintOwner['email_hash'] ?? '') === $emailHash
+                        ) {
+                            $deviceId = (string) ($existingFingerprintOwner['device_id'] ?? '');
+                        }
+
+                        $classification = 'new';
+                        $reason = 'First registration completed. This email is now permanently linked to this device.';
+
+                        if ($deviceId !== '' && isset($existingUser['devices'][$deviceId])) {
+                            $classification = 'known';
+                            $reason = 'Known device confirmed. This email is still using its original device.';
+                            $storedSignals = (array) ($existingUser['devices'][$deviceId]['signals'] ?? []);
+                            $score = scoreSignals($signals, $storedSignals);
+
+                            if ($score < 6) {
+                                $errorMessage = 'This device changed more than expected and was rejected.';
+                                logSecurityEvent('known_device_signal_drift_blocked', [
+                                    'email_hash' => $emailHash,
+                                    'device_id' => $deviceId,
+                                    'signature' => $signature,
+                                ]);
+                            }
+                        } else {
+                            $deviceId = createUniqueId('dev');
+                        }
+
+                        if ($errorMessage === '') {
+                            $firstSeen = isset($existingUser['devices'][$deviceId]['first_seen'])
+                                ? (string) $existingUser['devices'][$deviceId]['first_seen']
+                                : gmdate('c');
+
+                            $existingUser['devices'][$deviceId] = [
+                                'device_id' => $deviceId,
+                                'signature' => $signature,
+                                'fingerprint' => $deviceFingerprint,
+                                'installation_id' => $installationId,
+                                'label' => buildDeviceLabel($signals),
+                                'signals' => $signals,
+                                'first_seen' => $firstSeen,
+                                'last_seen' => gmdate('c'),
+                                'last_ip' => getClientIp(),
+                            ];
+                            $existingUser['devices_by_signature'][$signature] = $deviceId;
+
+                            $store['users'][$emailHash] = $existingUser;
+                            $ownerEntry = [
+                                'email_hash' => $emailHash,
+                                'user_id' => (string) $existingUser['user_id'],
+                                'device_id' => $deviceId,
+                            ];
+
+                            $store['device_owner_by_signature'][$signature] = $ownerEntry;
+                            $store['device_owner_by_fingerprint'][$deviceFingerprint] = $ownerEntry;
+                            $store['device_owner_by_installation'][$installationId] = $ownerEntry;
+
+                            issueTrustedAccess($store, $emailHash, (string) $existingUser['user_id'], $deviceId, $signature);
+                            $storeChanged = true;
+
+                            $resolvedUserId = (string) $existingUser['user_id'];
+                            $resolvedDeviceId = $deviceId;
+                            $showAttendancePage = true;
+                            $trustedDevices = (array) $existingUser['devices'];
+                            $attendanceHistory = getAttendanceHistory($resolvedUserId);
+                            $todayAttendance = getTodayAttendanceRecord($resolvedUserId, $resolvedDeviceId);
+                            $results = [
+                                'classification' => $classification,
+                                'reason' => $reason,
+                                'signals' => $signals,
+                            ];
+                            $successMessage = $classification === 'new'
+                                ? 'This device was linked to this email successfully. From now on, it will open the attendance page directly on the same device.'
+                                : 'The linked device was verified successfully and the attendance page is now ready.';
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        $errorMessage = 'Invalid action.';
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $session = getTrustedSession();
+    if (!is_array($session)) {
+        $session = resolveTrustedAuthFromCookie($store);
+        if (is_array($session)) {
+            $storeChanged = true;
         }
     }
+
+    if (is_array($session)) {
+        $emailHash = (string) ($session['email_hash'] ?? '');
+        $userId = (string) ($session['user_id'] ?? '');
+        $deviceId = (string) ($session['device_id'] ?? '');
+
+        if (isset($store['users'][$emailHash]['devices'][$deviceId])) {
+            $resolvedUserId = $userId;
+            $resolvedDeviceId = $deviceId;
+            $showAttendancePage = true;
+            $trustedDevices = (array) ($store['users'][$emailHash]['devices'] ?? []);
+            $attendanceHistory = getAttendanceHistory($userId);
+            $todayAttendance = getTodayAttendanceRecord($userId, $deviceId);
+        }
+    }
+
+    if (!$showAttendancePage && !empty($_COOKIE[TRUSTED_DEVICE_COOKIE])) {
+        $autoRecognize = true;
+    }
+}
+
+if ($storeChanged) {
+    saveDeviceStore($store);
 }
 ?>
 <!DOCTYPE html>
@@ -697,18 +880,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Secure Device Recognition</title>
+    <title>Device-Locked Attendance</title>
     <style>
         :root {
-            --bg-1: #0b132b;
-            --bg-2: #1c2541;
-            --accent: #ffd166;
-            --accent-2: #2ec4b6;
-            --surface: #f7f7ff;
-            --ink: #0f172a;
+            --bg: #0f172a;
+            --bg-soft: #111827;
+            --card: #ffffff;
+            --text: #0f172a;
             --muted: #475569;
-            --danger: #b91c1c;
+            --line: #dbe4f0;
             --ok: #166534;
+            --ok-bg: #f0fdf4;
+            --warn: #92400e;
+            --warn-bg: #fffbeb;
+            --danger: #991b1b;
+            --danger-bg: #fef2f2;
+            --accent: #0f766e;
+            --accent-2: #0ea5e9;
         }
 
         * {
@@ -718,82 +906,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         body {
             margin: 0;
             min-height: 100vh;
-            font-family: "Space Grotesk", "Avenir Next", "Segoe UI", sans-serif;
-            color: var(--ink);
+            font-family: "Segoe UI", Tahoma, sans-serif;
+            color: var(--text);
             background:
-                radial-gradient(circle at 15% 20%, rgba(255, 209, 102, 0.25), transparent 35%),
-                radial-gradient(circle at 88% 12%, rgba(46, 196, 182, 0.18), transparent 30%),
-                linear-gradient(140deg, var(--bg-1) 0%, var(--bg-2) 50%, #3a506b 100%);
+                radial-gradient(circle at top left, rgba(14, 165, 233, 0.18), transparent 25%),
+                radial-gradient(circle at bottom right, rgba(15, 118, 110, 0.2), transparent 25%),
+                linear-gradient(135deg, var(--bg) 0%, var(--bg-soft) 100%);
             padding: 20px;
-            display: flex;
-            justify-content: center;
-            align-items: flex-start;
         }
 
-        .shell {
-            width: min(980px, 100%);
-            margin: 20px 0;
+        .wrap {
+            width: min(960px, 100%);
+            margin: 0 auto;
+        }
+
+        .hero,
+        .panel {
+            background: var(--card);
             border-radius: 22px;
-            background: var(--surface);
-            box-shadow: 0 28px 80px rgba(3, 7, 18, 0.4);
-            overflow: hidden;
-            animation: floatIn 500ms ease-out;
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
         }
 
         .hero {
-            padding: 32px 26px;
-            color: #f8fafc;
-            background: linear-gradient(120deg, rgba(2, 6, 23, 0.9), rgba(12, 74, 110, 0.8));
-            position: relative;
+            padding: 28px;
+            margin-bottom: 18px;
         }
 
-        .hero::after {
-            content: "";
-            position: absolute;
-            right: -60px;
-            top: -60px;
-            width: 220px;
-            height: 220px;
-            border-radius: 50%;
-            background: rgba(255, 209, 102, 0.18);
-            filter: blur(2px);
+        .hero h1 {
+            margin: 0 0 8px;
+            font-size: clamp(28px, 4vw, 42px);
         }
 
-        h1 {
-            margin: 0 0 10px;
-            font-size: clamp(26px, 4vw, 42px);
-            line-height: 1.12;
-            letter-spacing: -0.03em;
-        }
-
-        .tagline {
+        .hero p {
             margin: 0;
-            max-width: 760px;
-            color: rgba(248, 250, 252, 0.9);
+            color: var(--muted);
             line-height: 1.6;
-            font-size: 16px;
         }
 
-        .content {
-            padding: 24px;
+        .panel {
+            padding: 22px;
+            margin-bottom: 18px;
         }
 
-        .notice {
-            border-left: 4px solid var(--accent-2);
-            background: #ecfeff;
-            color: #083344;
-            border-radius: 12px;
+        .msg {
+            border-radius: 14px;
             padding: 14px 16px;
-            margin: 0 0 22px;
+            margin-bottom: 16px;
+            line-height: 1.5;
         }
 
-        .error {
+        .msg-success {
+            background: var(--ok-bg);
+            color: var(--ok);
+            border-left: 4px solid var(--ok);
+        }
+
+        .msg-error {
+            background: var(--danger-bg);
+            color: var(--danger);
             border-left: 4px solid var(--danger);
-            background: #fef2f2;
-            color: #991b1b;
-            border-radius: 12px;
-            padding: 14px 16px;
-            margin: 0 0 22px;
+        }
+
+        .msg-info {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border-left: 4px solid var(--accent-2);
         }
 
         .grid {
@@ -805,85 +982,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .field {
             display: flex;
             flex-direction: column;
-            gap: 7px;
+            gap: 8px;
         }
 
-        .field label {
+        .field label,
+        .meta-label {
             font-weight: 700;
-            color: #1e293b;
         }
 
-        .field input {
-            border: 1px solid #cbd5e1;
-            border-radius: 11px;
+        input {
+            width: 100%;
+            border: 1px solid var(--line);
+            border-radius: 12px;
             padding: 12px 14px;
             font: inherit;
-            background: #ffffff;
         }
 
-        .field input:focus {
-            outline: 3px solid rgba(46, 196, 182, 0.25);
-            border-color: #0f766e;
+        input:focus {
+            outline: 3px solid rgba(14, 165, 233, 0.18);
+            border-color: var(--accent-2);
         }
 
-        .readonly-box {
-            border: 1px dashed #cbd5e1;
-            border-radius: 11px;
-            padding: 10px 12px;
+        .readonly {
+            border: 1px dashed var(--line);
+            border-radius: 12px;
+            padding: 12px 14px;
             background: #f8fafc;
-            font-weight: 700;
-            word-break: break-all;
+            word-break: break-word;
         }
 
         .actions {
-            margin-top: 16px;
             display: flex;
             gap: 10px;
             flex-wrap: wrap;
+            margin-top: 16px;
         }
 
-        .btn {
+        button {
             border: 0;
             border-radius: 12px;
             padding: 12px 18px;
             font: inherit;
             font-weight: 700;
             cursor: pointer;
-            transition: transform 160ms ease, box-shadow 180ms ease;
         }
 
         .btn-primary {
-            background: linear-gradient(135deg, #0ea5e9, #0f766e);
-            color: #f8fafc;
-            box-shadow: 0 8px 22px rgba(15, 118, 110, 0.35);
+            background: linear-gradient(135deg, var(--accent-2), var(--accent));
+            color: #fff;
         }
 
-        .btn-danger {
-            background: #7f1d1d;
-            color: #fef2f2;
-        }
-
-        .btn:hover {
-            transform: translateY(-2px);
-        }
-
-        .panel {
-            margin-top: 24px;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 16px;
-            background: #ffffff;
-            animation: reveal 300ms ease-out;
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #0f172a;
         }
 
         .badge {
-            display: inline-flex;
-            align-items: center;
+            display: inline-block;
             border-radius: 999px;
-            padding: 5px 11px;
-            font-weight: 700;
-            letter-spacing: 0.01em;
+            padding: 6px 10px;
             font-size: 13px;
+            font-weight: 700;
         }
 
         .badge-known {
@@ -893,105 +1052,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         .badge-new {
             background: #fef3c7;
-            color: #92400e;
+            color: var(--warn);
         }
 
-        .badge-suspicious {
-            background: #fee2e2;
-            color: var(--danger);
+        .result-grid,
+        .history-list {
+            margin-top: 14px;
         }
 
         .result-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 10px 14px;
-            margin-top: 12px;
+            gap: 12px;
         }
 
-        .key {
-            color: var(--muted);
-            font-size: 13px;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            font-weight: 700;
-        }
-
-        .value {
-            margin-top: 2px;
-            word-break: break-word;
-        }
-
-        .stepup {
-            margin-top: 14px;
-            padding: 12px;
-            border-radius: 10px;
-            border: 1px solid #fcd34d;
-            background: #fffbeb;
-        }
-
-        .manual-note {
-            margin-top: 12px;
-            border: 1px solid #bae6fd;
-            border-radius: 10px;
-            background: #eff6ff;
-            padding: 10px 12px;
-        }
-
-        .trusted-list {
-            margin: 12px 0 0;
-            padding: 0;
-            list-style: none;
-            display: grid;
-            gap: 10px;
-        }
-
-        .trusted-item {
-            border: 1px solid #dbeafe;
+        .history-item,
+        .device-item {
+            border: 1px solid var(--line);
+            border-radius: 14px;
             background: #f8fafc;
-            border-radius: 12px;
-            padding: 12px;
+            padding: 14px;
+            margin-top: 10px;
         }
 
         .small {
             color: var(--muted);
             font-size: 14px;
+            line-height: 1.5;
         }
 
-        .footer-notes {
-            margin-top: 24px;
-            padding-top: 16px;
-            border-top: 1px dashed #cbd5e1;
-            color: #334155;
-            line-height: 1.6;
-        }
-
-        @keyframes reveal {
-            from {
-                opacity: 0;
-                transform: translateY(6px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        @keyframes floatIn {
-            from {
-                opacity: 0;
-                transform: translateY(14px) scale(0.99);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
+        ul.warn-list {
+            margin: 14px 0 0;
+            color: var(--warn);
         }
 
         @media (max-width: 760px) {
-            .content {
-                padding: 18px;
-            }
-
             .grid,
             .result-grid {
                 grid-template-columns: 1fr;
@@ -1000,160 +1095,184 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </style>
 </head>
 <body>
-    <main class="shell">
+    <div class="wrap">
         <section class="hero">
-            <h1>Secure Device Recognition</h1>
-            <p class="tagline">
-                We recognize your device using secure, privacy-friendly methods.
-                USER ID and DEVICE ID are server-issued, unique, and immutable for each registered device.
-            </p>
+            <h1>Device-Locked Attendance</h1>
+            <p>Each employee links their email to one device only during first-time setup. After that, the same device opens the attendance page directly for daily check-in and check-out.</p>
         </section>
 
-        <section class="content">
-            <p class="notice">
-                Privacy promise: no MAC addresses, IMEI numbers, or hardware serial numbers are collected or accessed.
-                Device recognition is used only for account security and fraud prevention.
-            </p>
+        <section class="panel">
+            <?php if ($successMessage !== ''): ?>
+                <div class="msg msg-success"><?= htmlspecialchars($successMessage) ?></div>
+            <?php endif; ?>
 
             <?php if ($errorMessage !== ''): ?>
-                <p class="error">
-                    <?= htmlspecialchars($errorMessage) ?>
-                </p>
+                <div class="msg msg-error"><?= htmlspecialchars($errorMessage) ?></div>
             <?php endif; ?>
 
-            <form method="post" id="device-form">
+            <?php if ($autoRecognize): ?>
+                <div class="msg msg-info">Trusted device detected. Verifying and opening the attendance page automatically.</div>
+                <form method="post" id="auto-recognize-form" style="display:none;">
+                    <input type="hidden" name="action" value="auto_recognize">
+                    <input type="hidden" name="signals" class="signals-field">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                </form>
+            <?php endif; ?>
+
+            <?php if (!$showAttendancePage): ?>
+                <h2 style="margin-top:0;">First-Time Device Linking</h2>
                 <div class="grid">
                     <div class="field">
-                        <label for="account_key">Account Key (login identifier)</label>
-                        <input
-                            type="text"
-                            id="account_key"
-                            name="account_key"
-                            required
-                            maxlength="120"
-                            value="<?= htmlspecialchars($accountInput) ?>"
-                            placeholder="name@example.com"
-                        >
+                        <label for="email">Email</label>
+                        <input type="email" id="email" name="email" form="register-form" required maxlength="120" value="<?= htmlspecialchars($emailInput) ?>" placeholder="name@example.com">
                     </div>
                     <div class="field">
-                        <label>Current USER ID</label>
-                        <div class="readonly-box" id="user-id-box"><?= htmlspecialchars($resolvedUserId) ?></div>
+                        <div class="meta-label">Important</div>
+                        <div class="readonly">Use your work email on this device only. Once this device is linked to your email, no other email can be used on it.</div>
                     </div>
                     <div class="field">
-                        <label>Current DEVICE ID</label>
-                        <div class="readonly-box" id="device-id-box"><?= htmlspecialchars($resolvedDeviceId) ?></div>
+                        <div class="meta-label">Current User ID</div>
+                        <div class="readonly"><?= htmlspecialchars($resolvedUserId) ?></div>
                     </div>
                     <div class="field">
-                        <label>Cross-Browser Stability</label>
-                        <div class="readonly-box">Same account + same device signature keeps same IDs across browsers.</div>
+                        <div class="meta-label">Device Security</div>
+                        <div class="readonly">This device is identified and stored securely in the system database.</div>
                     </div>
                 </div>
 
-                <input type="hidden" name="signals" id="signals">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
-
-                <div class="actions">
-                    <button class="btn btn-primary" type="submit" name="action" value="recognize">Recognize This Device</button>
+                <form method="post" id="register-form">
+                    <input type="hidden" name="action" value="recognize">
+                    <input type="hidden" name="signals" class="signals-field">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                    <div class="actions">
+                        <button class="btn-primary" type="submit">Link This Device</button>
+                    </div>
+                </form>
+            <?php else: ?>
+                <h2 style="margin-top:0;">Daily Attendance Page</h2>
+                <span class="badge badge-known">TRUSTED DEVICE</span>
+                <div class="result-grid">
+                    <div>
+                        <div class="meta-label">User ID</div>
+                        <div class="readonly"><?= htmlspecialchars($resolvedUserId) ?></div>
+                    </div>
+                    <div>
+                        <div class="meta-label">Device Security</div>
+                        <div class="readonly">Your device is securely linked in the system.</div>
+                    </div>
                 </div>
-            </form>
 
-            <?php if ($results): ?>
-                <?php
-                    $cls = (string) $results['classification'];
-                    $badgeClass = $cls === 'known' ? 'badge-known' : ($cls === 'suspicious' ? 'badge-suspicious' : 'badge-new');
-                    $signals = (array) $results['signals'];
-                ?>
-                <section class="panel">
-                    <h2 style="margin: 0 0 8px;">Recognition Result</h2>
-                    <span class="badge <?= $badgeClass ?>"><?= strtoupper($cls) ?> DEVICE</span>
-                    <p style="margin: 10px 0 0;"><?= htmlspecialchars((string) $results['reason']) ?></p>
+                <div class="device-item">
+                    <strong>Today Status</strong>
+                    <div class="small">Today UTC Date: <?= htmlspecialchars(gmdate('Y-m-d')) ?></div>
+                    <div class="small">Check-in Time: <?= htmlspecialchars((string) ($todayAttendance['check_in_utc'] ?? 'Not recorded yet')) ?></div>
+                    <div class="small">Check-out Time: <?= htmlspecialchars((string) ($todayAttendance['check_out_utc'] ?? 'Not recorded yet')) ?></div>
+                </div>
 
-                    <div class="result-grid">
-                        <div>
-                            <div class="key">Action</div>
-                            <div class="value"><?= htmlspecialchars((string) $results['action']) ?></div>
-                        </div>
-                        <div>
-                            <div class="key">Confidence</div>
-                            <div class="value"><?= htmlspecialchars(strtoupper((string) $results['confidence'])) ?></div>
-                        </div>
-                        <div>
-                            <div class="key">USER ID</div>
-                            <div class="value"><?= htmlspecialchars((string) $results['user_id']) ?></div>
-                        </div>
-                        <div>
-                            <div class="key">DEVICE ID</div>
-                            <div class="value"><?= htmlspecialchars((string) $results['device_id']) ?></div>
-                        </div>
-                        <div>
-                            <div class="key">Device Name</div>
-                            <div class="value"><?= htmlspecialchars(buildDeviceLabel($signals)) ?></div>
-                        </div>
-                        <div>
-                            <div class="key">Approximate Location</div>
-                            <div class="value">IP pattern <?= htmlspecialchars(ipPattern((string) ($signals['ip'] ?? ''))) ?></div>
-                        </div>
-                        <div>
-                            <div class="key">Device Type</div>
-                            <div class="value"><?= htmlspecialchars((string) ($signals['device_type'] ?? 'Unknown')) ?></div>
-                        </div>
-                        <div>
-                            <div class="key">Screen</div>
-                            <div class="value"><?= htmlspecialchars((string) ($signals['screen'] ?? 'Unknown')) ?></div>
-                        </div>
+                <form method="post">
+                    <input type="hidden" name="action" value="mark_attendance">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                    <div class="actions">
+                        <button class="btn-primary" type="submit" <?= !empty($todayAttendance['check_in_utc']) ? 'disabled' : '' ?>>Record Check-in</button>
                     </div>
+                </form>
 
-                    <div class="stepup">
-                        <?= htmlspecialchars((string) $results['step_up_message']) ?>
+                <form method="post">
+                    <input type="hidden" name="action" value="mark_checkout">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                    <div class="actions" style="margin-top:10px;">
+                        <button class="btn-secondary" type="submit" <?= empty($todayAttendance['check_in_utc']) || !empty($todayAttendance['check_out_utc']) ? 'disabled' : '' ?>>Record Check-out</button>
                     </div>
+                </form>
 
-                </section>
+                <div class="msg msg-info" style="margin-top:16px;">This device is already linked, so the employee does not need to sign in again. Only use the daily check-in and check-out buttons.</div>
             <?php endif; ?>
+        </section>
 
-            <?php if (!empty($trustedDevices)): ?>
-                <section class="panel">
-                    <h2 style="margin: 0 0 8px;">Trusted Devices</h2>
-                    <p class="small" style="margin-top: 0;">Manage and monitor devices linked to this account.</p>
-                    <ul class="trusted-list">
-                        <?php foreach ($trustedDevices as $trustedId => $trusted): ?>
-                            <?php $trustedSignals = (array) ($trusted['signals'] ?? []); ?>
-                            <li class="trusted-item">
-                                <strong><?= htmlspecialchars((string) ($trusted['label'] ?? 'Unknown Device')) ?></strong>
-                                <div class="small">DEVICE ID: <?= htmlspecialchars((string) $trustedId) ?></div>
-                                <div class="small">Last login: <?= htmlspecialchars((string) ($trusted['last_seen'] ?? 'Unknown')) ?></div>
-                                <div class="small">Approx. location: IP pattern <?= htmlspecialchars(ipPattern((string) ($trusted['last_ip'] ?? ''))) ?></div>
-                                <div class="small">Signals: <?= htmlspecialchars((string) ($trustedSignals['device_type'] ?? 'Unknown')) ?>, <?= htmlspecialchars((string) ($trustedSignals['screen'] ?? 'Unknown')) ?>, <?= htmlspecialchars((string) ($trustedSignals['timezone'] ?? 'Unknown')) ?></div>
-                            </li>
+        <?php if ($results): ?>
+            <?php $classification = (string) ($results['classification'] ?? 'new'); ?>
+            <section class="panel">
+                <h2 style="margin-top:0;">Verification Result</h2>
+                <span class="badge <?= $classification === 'known' ? 'badge-known' : 'badge-new' ?>"><?= strtoupper(htmlspecialchars($classification)) ?></span>
+                <p><?= htmlspecialchars((string) ($results['reason'] ?? '')) ?></p>
+
+                <?php $signals = (array) ($results['signals'] ?? []); ?>
+                <div class="result-grid">
+                    <div>
+                        <div class="meta-label">Device Name</div>
+                        <div class="readonly"><?= htmlspecialchars(buildDeviceLabel($signals)) ?></div>
+                    </div>
+                    <div>
+                        <div class="meta-label">Approximate Location</div>
+                        <div class="readonly"><?= htmlspecialchars(ipPattern((string) ($signals['ip'] ?? ''))) ?></div>
+                    </div>
+                    <div>
+                        <div class="meta-label">Browser</div>
+                        <div class="readonly"><?= htmlspecialchars((string) ($signals['browser'] ?? 'Unknown')) ?></div>
+                    </div>
+                    <div>
+                        <div class="meta-label">Operating System</div>
+                        <div class="readonly"><?= htmlspecialchars((string) ($signals['os'] ?? 'Unknown')) ?></div>
+                    </div>
+                    <div>
+                        <div class="meta-label">Installation ID</div>
+                        <div class="readonly"><?= htmlspecialchars((string) ($signals['installation_id'] ?? 'Unknown')) ?></div>
+                    </div>
+                </div>
+
+                <?php if (!empty($deviceWarnings)): ?>
+                    <ul class="warn-list">
+                        <?php foreach ($deviceWarnings as $warning): ?>
+                            <li><?= htmlspecialchars($warning) ?></li>
                         <?php endforeach; ?>
                     </ul>
-                </section>
-            <?php endif; ?>
+                <?php endif; ?>
+            </section>
+        <?php endif; ?>
 
-            <div class="footer-notes">
-                <strong>Reliability design:</strong>
-                IDs are not client-editable. A cross-browser device signature keeps the same DEVICE ID for the same account on the same device profile.
-                Each device signature is locked to exactly one USER ID and one DEVICE ID.
-            </div>
-        </section>
-    </main>
+        <?php if ($showAttendancePage && !empty($attendanceHistory)): ?>
+            <section class="panel">
+                <h2 style="margin-top:0;">Attendance History</h2>
+                <div class="history-list">
+                    <?php foreach ($attendanceHistory as $row): ?>
+                        <div class="history-item">
+                            <strong><?= htmlspecialchars((string) ($row['date_utc'] ?? 'Unknown')) ?></strong>
+                            <div class="small">Check-in: <?= htmlspecialchars((string) ($row['check_in_utc'] ?? 'Not recorded')) ?></div>
+                            <div class="small">Check-out: <?= htmlspecialchars((string) ($row['check_out_utc'] ?? 'Not recorded')) ?></div>
+                            <div class="small">IP Pattern: <?= htmlspecialchars(ipPattern((string) ($row['ip'] ?? ''))) ?></div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endif; ?>
+
+        <?php if (!empty($trustedDevices)): ?>
+            <section class="panel">
+                <h2 style="margin-top:0;">Linked Device</h2>
+                <?php foreach ($trustedDevices as $device): ?>
+                    <?php if (!is_array($device)) { continue; } ?>
+                    <div class="device-item">
+                        <strong><?= htmlspecialchars((string) ($device['label'] ?? 'Unknown Device')) ?></strong>
+                        <div class="small">First Seen: <?= htmlspecialchars((string) ($device['first_seen'] ?? 'Unknown')) ?></div>
+                        <div class="small">Last Seen: <?= htmlspecialchars((string) ($device['last_seen'] ?? 'Unknown')) ?></div>
+                        <div class="small">Approximate Location: <?= htmlspecialchars(ipPattern((string) ($device['last_ip'] ?? ''))) ?></div>
+                    </div>
+                <?php endforeach; ?>
+            </section>
+        <?php endif; ?>
+    </div>
 
     <script>
         (function () {
-            const signalsInput = document.getElementById("signals");
-
             function inferDeviceType() {
-                const ua = navigator.userAgent || "";
-                if (/ipad|tablet/i.test(ua)) {
-                    return "Tablet";
-                }
-                if (/mobi|android|iphone/i.test(ua)) {
-                    return "Mobile";
-                }
+                var ua = navigator.userAgent || "";
+                if (/ipad|tablet/i.test(ua)) return "Tablet";
+                if (/mobi|android|iphone/i.test(ua)) return "Mobile";
                 return "Desktop";
             }
 
             function inferBrowser() {
-                const ua = navigator.userAgent || "";
+                var ua = navigator.userAgent || "";
                 if (/Edg\//.test(ua)) return "Edge";
                 if (/OPR\//.test(ua)) return "Opera";
                 if (/Chrome\//.test(ua)) return "Chrome";
@@ -1163,7 +1282,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             function inferOs() {
-                const ua = navigator.userAgent || "";
+                var ua = navigator.userAgent || "";
                 if (/Windows/i.test(ua)) return "Windows";
                 if (/Mac OS X/i.test(ua)) return "macOS";
                 if (/Android/i.test(ua)) return "Android";
@@ -1172,29 +1291,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 return "Unknown OS";
             }
 
+            function getInstallationId() {
+                var key = "employee_device_installation_id";
+                var current = localStorage.getItem(key);
+                if (current) return current;
+
+                var fresh = "inst_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 12);
+                localStorage.setItem(key, fresh);
+                return fresh;
+            }
+
             function updateSignals() {
-                const signals = {
+                var signals = {
                     browser: inferBrowser(),
                     os: inferOs(),
                     device_type: inferDeviceType(),
-                    screen: (window.screen ? window.screen.width + "x" + window.screen.height : "Unknown"),
+                    screen: window.screen ? window.screen.width + "x" + window.screen.height : "Unknown",
                     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Unknown",
-                    language: navigator.language || "Unknown"
+                    language: navigator.language || "Unknown",
+                    platform: navigator.platform || "Unknown",
+                    device_pixel_ratio: window.devicePixelRatio ? String(window.devicePixelRatio) : "Unknown",
+                    hardware_concurrency: navigator.hardwareConcurrency ? String(navigator.hardwareConcurrency) : "Unknown",
+                    max_touch_points: navigator.maxTouchPoints ? String(navigator.maxTouchPoints) : "Unknown",
+                    installation_id: getInstallationId()
                 };
 
-                signalsInput.value = JSON.stringify(signals);
+                document.querySelectorAll(".signals-field").forEach(function (field) {
+                    field.value = JSON.stringify(signals);
+                });
             }
 
             updateSignals();
 
-            document.querySelectorAll("button[data-confirm]").forEach(function (button) {
-                button.addEventListener("click", function (event) {
-                    const msg = button.getAttribute("data-confirm") || "Are you sure?";
-                    if (!window.confirm(msg)) {
-                        event.preventDefault();
-                    }
-                });
-            });
+            var autoForm = document.getElementById("auto-recognize-form");
+            if (autoForm) {
+                autoForm.submit();
+            }
         })();
     </script>
 </body>

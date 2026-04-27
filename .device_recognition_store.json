@@ -119,5 +119,90 @@
             "user_id": "usr_c68b4712345fc6e3f7c6",
             "device_id": "dev_0ef77519f1a0a24c8b2a"
         }
+    },
+    "users": {
+        "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b": {
+            "user_id": "usr_aa643ab8b03ed87989a4",
+            "devices": {
+                "dev_94fbd29fc3799758fc46": {
+                    "device_id": "dev_94fbd29fc3799758fc46",
+                    "signature": "4caddbfe53f509a5ac9edcfe7ad489613e8bbf5a372a4dfa50031899bc4e6ea9",
+                    "fingerprint": "f647ee16d45a19dba678b5f9f87bb55772cb4038760584098706c38f88c2c69e",
+                    "installation_id": "inst_moh2qbla_xjpv6fe3an",
+                    "label": "Opera on Windows",
+                    "signals": {
+                        "browser": "Opera",
+                        "os": "Windows",
+                        "device_type": "Desktop",
+                        "screen": "1536x864",
+                        "timezone": "Asia/Aden",
+                        "language": "en-US",
+                        "platform": "Win32",
+                        "device_pixel_ratio": "1.25",
+                        "hardware_concurrency": "12",
+                        "max_touch_points": "Unknown",
+                        "installation_id": "inst_moh2qbla_xjpv6fe3an",
+                        "ip": "::1"
+                    },
+                    "first_seen": "2026-04-27T14:56:58+00:00",
+                    "last_seen": "2026-04-27T14:57:35+00:00",
+                    "last_ip": "::1"
+                }
+            },
+            "devices_by_signature": {
+                "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf": "dev_94fbd29fc3799758fc46",
+                "4caddbfe53f509a5ac9edcfe7ad489613e8bbf5a372a4dfa50031899bc4e6ea9": "dev_94fbd29fc3799758fc46"
+            },
+            "registered_at": "2026-04-27T14:56:58+00:00"
+        }
+    },
+    "device_owner_by_signature": {
+        "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_aa643ab8b03ed87989a4",
+            "device_id": "dev_94fbd29fc3799758fc46"
+        },
+        "4caddbfe53f509a5ac9edcfe7ad489613e8bbf5a372a4dfa50031899bc4e6ea9": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_aa643ab8b03ed87989a4",
+            "device_id": "dev_94fbd29fc3799758fc46"
+        }
+    },
+    "device_owner_by_fingerprint": {
+        "f647ee16d45a19dba678b5f9f87bb55772cb4038760584098706c38f88c2c69e": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_aa643ab8b03ed87989a4",
+            "device_id": "dev_94fbd29fc3799758fc46"
+        }
+    },
+    "device_owner_by_installation": {
+        "inst_moh2t7zn_r5qns175hr": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_aa643ab8b03ed87989a4",
+            "device_id": "dev_94fbd29fc3799758fc46"
+        },
+        "inst_moh2qbla_xjpv6fe3an": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_aa643ab8b03ed87989a4",
+            "device_id": "dev_94fbd29fc3799758fc46"
+        }
+    },
+    "trusted_tokens": {
+        "4c672a7249d8f48490e71f3620ca749ab762bbd813fee164db724b9c0f2e5020": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_aa643ab8b03ed87989a4",
+            "device_id": "dev_94fbd29fc3799758fc46",
+            "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
+            "created_at": "2026-04-27T14:56:58+00:00",
+            "last_used_at": "2026-04-27T14:56:58+00:00"
+        },
+        "8ef589ecb95f2ea0c9d699cca8170320a7758e068b88a413ea889d4084aa8220": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_aa643ab8b03ed87989a4",
+            "device_id": "dev_94fbd29fc3799758fc46",
+            "signature": "4caddbfe53f509a5ac9edcfe7ad489613e8bbf5a372a4dfa50031899bc4e6ea9",
+            "created_at": "2026-04-27T14:57:35+00:00",
+            "last_used_at": "2026-04-27T14:57:35+00:00"
+        }
     }
 }
