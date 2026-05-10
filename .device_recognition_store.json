@@ -126,26 +126,26 @@
             "devices": {
                 "dev_94fbd29fc3799758fc46": {
                     "device_id": "dev_94fbd29fc3799758fc46",
-                    "signature": "4caddbfe53f509a5ac9edcfe7ad489613e8bbf5a372a4dfa50031899bc4e6ea9",
+                    "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
                     "fingerprint": "f647ee16d45a19dba678b5f9f87bb55772cb4038760584098706c38f88c2c69e",
-                    "installation_id": "inst_moh2qbla_xjpv6fe3an",
-                    "label": "Opera on Windows",
+                    "installation_id": "inst_moh2t7zn_r5qns175hr",
+                    "label": "Chrome on Windows",
                     "signals": {
-                        "browser": "Opera",
+                        "browser": "Chrome",
                         "os": "Windows",
                         "device_type": "Desktop",
                         "screen": "1536x864",
                         "timezone": "Asia/Aden",
-                        "language": "en-US",
+                        "language": "ar",
                         "platform": "Win32",
                         "device_pixel_ratio": "1.25",
                         "hardware_concurrency": "12",
                         "max_touch_points": "Unknown",
-                        "installation_id": "inst_moh2qbla_xjpv6fe3an",
+                        "installation_id": "inst_moh2t7zn_r5qns175hr",
                         "ip": "::1"
                     },
                     "first_seen": "2026-04-27T14:56:58+00:00",
-                    "last_seen": "2026-04-27T14:57:35+00:00",
+                    "last_seen": "2026-04-27T14:58:59+00:00",
                     "last_ip": "::1"
                 }
             },
@@ -203,6 +203,14 @@
             "signature": "4caddbfe53f509a5ac9edcfe7ad489613e8bbf5a372a4dfa50031899bc4e6ea9",
             "created_at": "2026-04-27T14:57:35+00:00",
             "last_used_at": "2026-04-27T14:57:35+00:00"
+        },
+        "945f9d7a47aae1a30788ebc92a6a6d822c47b2532c6f85753eceabfd91ac72cf": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_aa643ab8b03ed87989a4",
+            "device_id": "dev_94fbd29fc3799758fc46",
+            "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
+            "created_at": "2026-04-27T14:58:59+00:00",
+            "last_used_at": "2026-04-27T14:58:59+00:00"
         }
     }
 }
