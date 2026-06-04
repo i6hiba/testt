@@ -1,81 +1,130 @@
-﻿# Security Requirements Engineering (SRE) + STRIDE
+# Security Requirements Engineering (SRE) + STRIDE
 
 ## Scope
-- Application: `index.php` (Device recognition service)
-- Assets:
-- `USER ID`, `DEVICE ID`
-- Account identifiers (stored as HMAC)
-- Session + CSRF token
-- Security logs (`security.log`)
 
-## SRE Plan
-1. Identify security objectives
-- Protect integrity of account-device binding
-- Prevent web attacks (XSS, CSRF, brute force, tampering)
-- Keep sensitive identifiers non-plaintext in storage
+Application: `index.php` (`Device-Locked Attendance`)
 
-2. Define security requirements
-- R1: Escape all dynamic HTML output
-- R2: Enforce CSRF token on every POST action
-- R3: Validate and sanitize all untrusted input
-- R4: Add rate limiting for abuse resistance
-- R5: Log suspicious/security-relevant events
-- R6: Secure session handling and session rotation on auth events
-- R7: Authentication + authorization for admin-only functions
-- R8: Use password hashing for admin credential verification
-- R9: Use security headers (CSP, XFO, XCTO, Referrer-Policy, Permissions-Policy)
-- R10: Protect persistent account key (HMAC)
+Main assets:
 
-3. Verification checklist
-- `php -l index.php` passes
-- Manual checks:
-- CSRF missing/invalid returns error + log
-- More than 5 POSTs/min per IP blocked
-- Suspicious events appear in `security.log`
-- Admin panel hidden unless authenticated
+- Employee email hash
+- `USER ID`
+- `DEVICE ID`
+- Trusted-device token
+- CSRF token
+- Attendance records
+- Device-recognition store
+- Security log
+
+## Security Objectives
+
+- Protect the integrity of the email-to-device binding.
+- Prevent one device from being reused with multiple emails.
+- Prevent one email from being reused on multiple devices.
+- Prevent unauthorized attendance actions.
+- Avoid storing employee email in plaintext.
+- Log suspicious actions for review.
+
+## Current Security Requirements
+
+- R1: Escape dynamic HTML output.
+- R2: Validate CSRF token on every POST request.
+- R3: Validate and normalize email input.
+- R4: Validate browser-submitted device signals.
+- R5: Compare device signals against the request user agent.
+- R6: Store employee email as HMAC hash.
+- R7: Use HTTP-only trusted-device cookie.
+- R8: Prevent cross-account device linking.
+- R9: Prevent second-device linking for an existing email.
+- R10: Log suspicious events in `security.log`.
+- R11: Use browser security headers.
+- R12: Use file locking when writing JSON storage.
 
 ## STRIDE Threat Model
+
 ### S - Spoofing
-- Threat: forged account/device signals
-- Mitigations:
-- Validate `signals` against `HTTP_USER_AGENT`
-- Immutable device ownership mapping
-- Admin authentication via `password_verify`
+
+Threat: An attacker tries to pretend to be a trusted device.
+
+Mitigations:
+
+- Trusted-device token is checked server-side.
+- Device signature must match stored data.
+- Browser and OS signals are validated against the request user agent.
+- Invalid trusted-device attempts are logged.
 
 ### T - Tampering
-- Threat: modify POST payloads / rebind device
-- Mitigations:
-- Server-side input validation
-- CSRF protection
-- Cross-account device-link prevention + logging
+
+Threat: An attacker modifies POST data to bind a different email or device.
+
+Mitigations:
+
+- Server-side email validation.
+- Server-side signal parsing and validation.
+- CSRF protection.
+- Cross-account device ownership checks.
+- File writes use locking.
 
 ### R - Repudiation
-- Threat: attacker denies actions
-- Mitigations:
-- Structured JSON security logging with UTC timestamps and IP
+
+Threat: A user denies suspicious linking or attendance actions.
+
+Mitigations:
+
+- Security events are written to `security.log`.
+- Attendance records include UTC timestamps, user ID, device ID, and IP.
 
 ### I - Information Disclosure
-- Threat: leaking account identifiers
-- Mitigations:
-- Store account key as HMAC hash (not plaintext)
-- Escape output with `htmlspecialchars`
+
+Threat: Sensitive employee identity data is exposed.
+
+Mitigations:
+
+- Email is stored as HMAC hash.
+- Dynamic output is escaped.
+- The app does not collect hardware serials, IMEI, or MAC address.
 
 ### D - Denial of Service
-- Threat: repeated abuse attempts
-- Mitigations:
-- Rate limiting (5 attempts/minute/IP)
+
+Threat: Repeated requests or repeated linking attempts overload or pollute storage.
+
+Current mitigations:
+
+- Input validation rejects invalid data.
+- JSON writes use file locking to reduce corruption risk.
+- Suspicious attempts are logged.
+
+Recommended enhancement:
+
+- Add rate limiting per IP or per email hash.
 
 ### E - Elevation of Privilege
-- Threat: unauthorized access to security logs/admin actions
-- Mitigations:
-- Admin session flag + login/logout flow
-- Session ID rotation after login/logout
 
-## SQL Injection note
-- Current implementation uses JSON files (no SQL engine), so SQL injection surface is not active.
-- Defensive control is still applied through strict input validation.
-- If migrated to DB later, enforce prepared statements (PDO) only.
+Threat: An untrusted device gains attendance access.
 
-## Operational notes
-- Set environment variable `DEVICE_ACCOUNT_HMAC_SECRET` (>=32 chars)
-- Set environment variable `DEVICE_ADMIN_PASSWORD_HASH` as output of `password_hash()`
+Mitigations:
+
+- Attendance actions require a trusted session or trusted-device cookie.
+- Existing email cannot be linked to a new device.
+- Existing device cannot be linked to a new email.
+- Trusted access is revoked when token or signature validation fails.
+
+## Verification Checklist
+
+- `php -l index.php` passes.
+- New email can link to a new device.
+- Same trusted device opens attendance page automatically.
+- Same device with a different email is rejected.
+- Same email from a different device is rejected.
+- Check-in works once per UTC day.
+- Check-out works only after check-in.
+- Duplicate check-out is blocked.
+- Suspicious events appear in `security.log`.
+
+## Production Recommendations
+
+- Move JSON storage to MySQL or PostgreSQL.
+- Set a strong `DEVICE_ACCOUNT_HMAC_SECRET` environment variable.
+- Add rate limiting.
+- Add an admin review/revoke page for trusted devices.
+- Add a retention policy for logs and attendance records.
+- Serve only over HTTPS in production.

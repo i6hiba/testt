@@ -1,131 +1,10 @@
 {
-    "accounts": {
-        "632bfde329e554f3a691744fd7f94efec149388e304de57e66b1e12c181b83b5": {
-            "user_id": "usr_e2e15208ad854f9b3285",
-            "devices": [],
-            "signature_map": []
-        },
-        "84868234855c8188a7ecb9981b807353e66bd61f5c43d3394dfb2a16042e0bea": {
-            "user_id": "usr_c68b4712345fc6e3f7c6",
-            "devices": {
-                "dev_0ef77519f1a0a24c8b2a": {
-                    "first_seen": "2026-04-22T11:34:25+00:00",
-                    "last_seen": "2026-04-22T11:34:25+00:00",
-                    "last_ip": "::1",
-                    "label": "Chrome on Windows",
-                    "signals": {
-                        "browser": "Chrome",
-                        "os": "Windows",
-                        "device_type": "Desktop",
-                        "screen": "1536x864",
-                        "timezone": "Asia/Aden",
-                        "language": "ar",
-                        "ip": "::1"
-                    },
-                    "signature": "66759131e24c49e99ac9dd3ad713ccdd843071c5b37e674b67ae0a72e1101b42",
-                    "latest_classification": "new"
-                }
-            },
-            "signature_map": {
-                "66759131e24c49e99ac9dd3ad713ccdd843071c5b37e674b67ae0a72e1101b42": "dev_0ef77519f1a0a24c8b2a"
-            }
-        },
-        "a01f792ba5723c17681c887471d9e6f637fc87b5d97b7c295f7bff2a171701f9": {
-            "user_id": "usr_307c3cd031cbd059cfdd",
-            "devices": {
-                "dev_3709710120af21c6b01d": {
-                    "first_seen": "2026-04-22T11:46:45+00:00",
-                    "last_seen": "2026-04-22T11:46:45+00:00",
-                    "last_ip": "::1",
-                    "label": "Chrome on Windows",
-                    "signals": {
-                        "browser": "Chrome",
-                        "os": "Windows",
-                        "device_type": "Desktop",
-                        "screen": "1536x864",
-                        "timezone": "Asia/Aden",
-                        "language": "ar",
-                        "ip": "::1"
-                    },
-                    "signature": "66759131e24c49e99ac9dd3ad713ccdd843071c5b37e674b67ae0a72e1101b42",
-                    "latest_classification": "new"
-                },
-                "dev_dc54c1c5e2cad7cdc9a8": {
-                    "first_seen": "2026-04-22T11:46:45+00:00",
-                    "last_seen": "2026-04-22T11:46:52+00:00",
-                    "last_ip": "::1",
-                    "label": "Chrome on Windows",
-                    "signals": {
-                        "browser": "Chrome",
-                        "os": "Windows",
-                        "device_type": "Desktop",
-                        "screen": "1536x864",
-                        "timezone": "Asia/Aden",
-                        "language": "ar",
-                        "ip": "::1"
-                    },
-                    "signature": "66759131e24c49e99ac9dd3ad713ccdd843071c5b37e674b67ae0a72e1101b42",
-                    "latest_classification": "new"
-                }
-            }
-        },
-        "43df1eef6aaae69404fc0354cd580d1bbc67c308114a4298cbe12092465f5fdd": {
-            "user_id": "usr_02006060a279ff4f07f8",
-            "devices": []
-        },
-        "4d89bca46254951a468ff1eba9cd7f26bb3a6aa91a94b11842af2a0ed34ad073": {
-            "user_id": "usr_6b0c996b275361d9f622",
-            "devices": []
-        },
-        "63a412be57f25c40d7aeaf78d21689eefeb0f695235d0ecd8a2a4a40ca0484cc": {
-            "user_id": "usr_f4a4c869d3ad259e32a1",
-            "devices": []
-        },
-        "011ba9aab67458d2e8804cf2fa6326778042898d3e76463f811d6af5d6eab1e7": {
-            "user_id": "usr_3bac557f99ffac172fc8",
-            "devices": []
-        },
-        "31a260683058ceb971805990605b623ccefc980498a5c0a4f3c1f9346f2d1efc": {
-            "user_id": "usr_18546f337111aaddfe41",
-            "devices": []
-        },
-        "d91bd240f2a700d4521ac9ce5ec3b568c6682c448351da8fde62a394bbfb68ce": {
-            "user_id": "usr_e3daec9de311c7e27fa2",
-            "devices": []
-        },
-        "cb596b38b8c26a1f535785a97e5b6e1f90d60fa7ba7f50f32db48954ce4d8f42": {
-            "user_id": "usr_454da323f1ea733a88b2",
-            "devices": []
-        },
-        "ce40b9419fffc9415f1f5cb761082ebc8a83b59461604c39fb57153eaf394a7a": {
-            "user_id": "usr_9ca56184e0e33c68a547",
-            "devices": []
-        },
-        "56aeb4d243456f0e56b17a4e5b9269177dc825099392a5ceddf28106fe12906b": {
-            "user_id": "usr_a3cb3c928538f038347c",
-            "devices": []
-        },
-        "72467515bf85ffb4f1bc4211bad38bc09ae9ddb977f1897ed7ed2b753676312c": {
-            "user_id": "usr_56b569c0f8028eb48307",
-            "devices": []
-        }
-    },
-    "global_signature_map": {
-        "66759131e24c49e99ac9dd3ad713ccdd843071c5b37e674b67ae0a72e1101b42": "dev_dc54c1c5e2cad7cdc9a8"
-    },
-    "device_ownership": {
-        "66759131e24c49e99ac9dd3ad713ccdd843071c5b37e674b67ae0a72e1101b42": {
-            "account_key": "84868234855c8188a7ecb9981b807353e66bd61f5c43d3394dfb2a16042e0bea",
-            "user_id": "usr_c68b4712345fc6e3f7c6",
-            "device_id": "dev_0ef77519f1a0a24c8b2a"
-        }
-    },
     "users": {
         "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b": {
-            "user_id": "usr_aa643ab8b03ed87989a4",
+            "user_id": "usr_03a96660d26cfc2e1d16",
             "devices": {
-                "dev_94fbd29fc3799758fc46": {
-                    "device_id": "dev_94fbd29fc3799758fc46",
+                "dev_c9bb65223ec85d145d1e": {
+                    "device_id": "dev_c9bb65223ec85d145d1e",
                     "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
                     "fingerprint": "f647ee16d45a19dba678b5f9f87bb55772cb4038760584098706c38f88c2c69e",
                     "installation_id": "inst_moh2t7zn_r5qns175hr",
@@ -144,73 +23,126 @@
                         "installation_id": "inst_moh2t7zn_r5qns175hr",
                         "ip": "::1"
                     },
-                    "first_seen": "2026-04-27T14:56:58+00:00",
-                    "last_seen": "2026-04-27T14:58:59+00:00",
+                    "first_seen": "2026-06-03T08:06:57+00:00",
+                    "last_seen": "2026-06-04T18:45:55+00:00",
                     "last_ip": "::1"
                 }
             },
             "devices_by_signature": {
-                "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf": "dev_94fbd29fc3799758fc46",
-                "4caddbfe53f509a5ac9edcfe7ad489613e8bbf5a372a4dfa50031899bc4e6ea9": "dev_94fbd29fc3799758fc46"
+                "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf": "dev_c9bb65223ec85d145d1e"
             },
-            "registered_at": "2026-04-27T14:56:58+00:00"
+            "registered_at": "2026-06-03T08:06:57+00:00"
         }
     },
     "device_owner_by_signature": {
         "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf": {
             "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
-            "user_id": "usr_aa643ab8b03ed87989a4",
-            "device_id": "dev_94fbd29fc3799758fc46"
-        },
-        "4caddbfe53f509a5ac9edcfe7ad489613e8bbf5a372a4dfa50031899bc4e6ea9": {
-            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
-            "user_id": "usr_aa643ab8b03ed87989a4",
-            "device_id": "dev_94fbd29fc3799758fc46"
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e"
         }
     },
     "device_owner_by_fingerprint": {
         "f647ee16d45a19dba678b5f9f87bb55772cb4038760584098706c38f88c2c69e": {
             "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
-            "user_id": "usr_aa643ab8b03ed87989a4",
-            "device_id": "dev_94fbd29fc3799758fc46"
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e"
         }
     },
     "device_owner_by_installation": {
         "inst_moh2t7zn_r5qns175hr": {
             "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
-            "user_id": "usr_aa643ab8b03ed87989a4",
-            "device_id": "dev_94fbd29fc3799758fc46"
-        },
-        "inst_moh2qbla_xjpv6fe3an": {
-            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
-            "user_id": "usr_aa643ab8b03ed87989a4",
-            "device_id": "dev_94fbd29fc3799758fc46"
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e"
         }
     },
     "trusted_tokens": {
-        "4c672a7249d8f48490e71f3620ca749ab762bbd813fee164db724b9c0f2e5020": {
+        "9043a69427fd347d05bbef5be9098c8ffee12ffc31d181b005e6b7ea782fe26c": {
             "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
-            "user_id": "usr_aa643ab8b03ed87989a4",
-            "device_id": "dev_94fbd29fc3799758fc46",
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e",
             "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
-            "created_at": "2026-04-27T14:56:58+00:00",
-            "last_used_at": "2026-04-27T14:56:58+00:00"
+            "created_at": "2026-06-03T08:06:57+00:00",
+            "last_used_at": "2026-06-03T08:06:57+00:00"
         },
-        "8ef589ecb95f2ea0c9d699cca8170320a7758e068b88a413ea889d4084aa8220": {
+        "3b67301ac8395f60ca6cc7057190a9e5ca8c65b5404f24fda1e17588c2e69d79": {
             "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
-            "user_id": "usr_aa643ab8b03ed87989a4",
-            "device_id": "dev_94fbd29fc3799758fc46",
-            "signature": "4caddbfe53f509a5ac9edcfe7ad489613e8bbf5a372a4dfa50031899bc4e6ea9",
-            "created_at": "2026-04-27T14:57:35+00:00",
-            "last_used_at": "2026-04-27T14:57:35+00:00"
-        },
-        "945f9d7a47aae1a30788ebc92a6a6d822c47b2532c6f85753eceabfd91ac72cf": {
-            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
-            "user_id": "usr_aa643ab8b03ed87989a4",
-            "device_id": "dev_94fbd29fc3799758fc46",
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e",
             "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
-            "created_at": "2026-04-27T14:58:59+00:00",
-            "last_used_at": "2026-04-27T14:58:59+00:00"
+            "created_at": "2026-06-03T08:57:38+00:00",
+            "last_used_at": "2026-06-03T08:57:38+00:00"
+        },
+        "7d8dcd23c3e7a5d1e8a0ef0a4688e524b5565d332ccf0dd6021c89f6c586d28e": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e",
+            "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
+            "created_at": "2026-06-03T09:11:26+00:00",
+            "last_used_at": "2026-06-03T09:11:26+00:00"
+        },
+        "e3830aeeba091351837aaa0099ee0faca0af230058ead70dc2272bb3e461103a": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e",
+            "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
+            "created_at": "2026-06-03T09:36:39+00:00",
+            "last_used_at": "2026-06-03T09:36:39+00:00"
+        },
+        "5c2bd59e8066186f5b0e6ab62b9bad9de18948298128906a50b09f6d0593600b": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e",
+            "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
+            "created_at": "2026-06-03T09:36:53+00:00",
+            "last_used_at": "2026-06-03T09:36:53+00:00"
+        },
+        "bba178e14753deac790e7cf091bbf3abdad6b2e44fa959adc0ffe444f0758f70": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e",
+            "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
+            "created_at": "2026-06-03T09:38:27+00:00",
+            "last_used_at": "2026-06-03T09:38:27+00:00"
+        },
+        "fc0e4c5c967fd2abebcafbbffd3cf86c3b3c42eba6ecdeaee7e8c6a42e95803a": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e",
+            "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
+            "created_at": "2026-06-03T09:39:17+00:00",
+            "last_used_at": "2026-06-03T09:39:17+00:00"
+        },
+        "a4a70193088f4452ef9d5e1f817efbbbbd5af69d968d8654fc1e6baf4d5888f6": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e",
+            "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
+            "created_at": "2026-06-03T09:39:45+00:00",
+            "last_used_at": "2026-06-03T09:39:45+00:00"
+        },
+        "487719958be913926d872ad9d2cbb8ab3b9a23f6eace7b609d3ce0f1f0790853": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e",
+            "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
+            "created_at": "2026-06-03T09:46:27+00:00",
+            "last_used_at": "2026-06-03T09:46:27+00:00"
+        },
+        "736469b0efb176defdf8c62dc137a6108f3ddf8cd2197651f892d27e24f8377d": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e",
+            "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
+            "created_at": "2026-06-03T09:48:39+00:00",
+            "last_used_at": "2026-06-04T07:28:59+00:00"
+        },
+        "961fef556b6be451249c63bcd4f92ab83423274ed99b6497c64f1bbc09e4b618": {
+            "email_hash": "f283424d8be6a9362a91fbed24ffc8d00b3564df499057926dd74b061b53bd7b",
+            "user_id": "usr_03a96660d26cfc2e1d16",
+            "device_id": "dev_c9bb65223ec85d145d1e",
+            "signature": "856c703c76e141654f72a3b26718f5bcd448724c03c40584ad0466d934a41daf",
+            "created_at": "2026-06-04T18:45:55+00:00",
+            "last_used_at": "2026-06-04T18:45:55+00:00"
         }
     }
 }
